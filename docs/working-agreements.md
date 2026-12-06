@@ -109,7 +109,7 @@ No automation: every step below is done in the GitHub web page or with plain `gi
 | Change | Owner | How |
 | --- | --- | --- |
 | **What** we build (a PRD requirement) | PO | Add a CR to the change-request file with section, proposed text and reason. The PO approves or rejects it. Approved CRs are merged into the PRD in one commit that bumps its version and adds a changelog row. |
-| **How** we build it (a technical decision) | Tech lead | Write a new ADR. A reversed decision gets a new ADR that supersedes the old one; the old ADR's status becomes "Superseded by ADR-NNNN". ADRs are never rewritten after acceptance, except to record a decision the ADR itself marked pending, with a changelog row. |
+| **How** we build it (a technical decision) | Tech lead | Write a new ADR. A reversed decision gets a new ADR that supersedes the old one; the old ADR's status becomes "Superseded by ADR-NNNN". An accepted ADR is edited only in three cases: to record a decision it marked pending; to follow an approved CR whose change leaves the ADR's decision standing; or to correct an error, such as a wrong reference. Each edit adds a changelog row naming the case and the CR or error. Anything that changes the decision itself gets a new ADR. |
 | **Order** of work | PO | Edit `docs/release-plan.md` and move issues between milestones. |
 | **A story's details** | Tech lead | Edit the issue on GitHub. Acceptance criteria must still trace to FR IDs. |
 
@@ -130,3 +130,4 @@ If a development chat discovers that a requirement is wrong or impossible, it st
 | 1.0 | 2026-09-29 | No content changes; version aligned with the charter. |
 | 1.1 | 2026-09-30 | Squash-merge consequences: branch cleanup uses `pull --prune` and `branch -D` after checking the PR is merged; one-time repo settings (squash only, auto-delete branches, squash message from PR title and description); PR titles use commit format. |
 | 1.2 | 2026-09-30 | §6: an accepted ADR may be edited to record a decision it marked pending, with a changelog row (spike S-6). |
+| 1.3 | 2026-12-06 | §6: an accepted ADR may also be edited to follow an approved CR that leaves its decision standing, or to correct an error (sprint 2 planning, D4). |
