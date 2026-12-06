@@ -5,18 +5,18 @@
 | **Status** | Accepted — test framework chosen by spike S-6 |
 | **Date** | 2026-09-28 |
 | **Deciders** | PO (environment), tech lead (strategy) |
-| **Related** | DEC-3, DEC-4, DEC-7, DEC-8, DEC-9, DEC-18, DEC-31; D3, M2, M3, M4; CR-2, CR-4, CR-5, CR-7, CR-15; spike S-6 |
+| **Related** | DEC-3, DEC-4, DEC-7, DEC-8, DEC-9 (superseded), DEC-37, DEC-18, DEC-31; D3, M2, M3, M4; CR-2, CR-4, CR-5, CR-7, CR-15; spike S-6 |
 
 ## Context
 
-- The stakeholder owns one Mac, a daily-use MacBook Pro, upgraded to macOS 27 before sprint 1 (DEC-9). It cannot be wiped during development.
+- The stakeholder owns one Mac, a daily-use MacBook Pro. It cannot be wiped during development. It stays on macOS 26 through sprint 7 and is upgraded to 27 before sprint 8 (DEC-37, superseding DEC-9).
 - The PO declined virtual machines (DEC-3) and accepted the resulting verification gaps.
 - Several branches can never fire on that machine during development:
   - first-time installs of software already present, including the Command Line Tools;
   - the Intel branch of preflight.
 
   The scope cuts in CR-12, CR-13 and CR-15 removed the other unreachable branches (the tarball bootstrap, the major-upgrade bail and the Full Disk Access check).
-- macOS 26 is never exercised (tolerated tier, CR-1).
+- Until the upgrade, every live run is on macOS 26, the tolerated tier (CR-1). Fixtures and live checks from sprints 2 to 7 are repeated on 27 after the upgrade (DEC-37).
 
 ## Decision
 
@@ -63,3 +63,4 @@ Four layers of evidence, from cheapest to most expensive:
 | 0.1 | 2026-09-28 | Accepted during chartering; framework open. |
 | 0.2 | 2026-09-28 | Updated unreachable branches after CR-12, CR-13 and CR-15. |
 | 0.3 | 2026-09-30 | Recorded the pending test framework: ShellSpec 0.28.1, vendored, run under `zsh -f` (spike S-6). Filling a decision this ADR marked pending, per working agreements §6. |
+| 0.4 | 2026-12-06 | Context corrected: the Mac was never upgraded to macOS 27 and stays on 26 until sprint 8 (DEC-37 supersedes DEC-9). Correcting an error, per working agreements §6. |
