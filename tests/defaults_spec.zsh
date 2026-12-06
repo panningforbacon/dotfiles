@@ -34,7 +34,7 @@ Describe 'modules/defaults.zsh'
     It 'missing: creates it and prints one CHANGED line (CR-18)'
       When call mod_defaults_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start — 1 items'
+      The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start'
       The line 2 of stdout should equal '10:41:02  CHANGED  [defaults]        Screenshots folder: created — verified'
       The line 3 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
       The lines of stdout should equal 3

@@ -31,7 +31,7 @@ typeset -ga PREFLIGHT_TOLERATED_MAJORS=( 26 )
 
 mod_preflight_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  log_start preflight 2
+  log_start preflight
 
   # Both checks always run, so a refused Mac sees every reason in one run.
   # idiom: local -i declares an integer.

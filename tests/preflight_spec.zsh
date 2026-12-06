@@ -115,7 +115,7 @@ Describe 'modules/preflight.zsh'
     It 'macOS 27 on Apple Silicon: two OK lines, returns 0 (FR-2.1, FR-2.2)'
       When call mod_preflight_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start — 2 items'
+      The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start'
       The line 2 of stdout should equal '10:41:02  OK       [preflight]       Apple Silicon: arm64 — supported'
       The line 3 of stdout should equal '10:41:02  OK       [preflight]       macOS: 27.0 — verified tier'
       The line 4 of stdout should equal '10:41:02  ■        [preflight]       finish — 0 changed · 2 ok · 0 failed'
