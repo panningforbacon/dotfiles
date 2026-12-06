@@ -1,10 +1,11 @@
 #!/bin/zsh -f
 # modules/preflight.zsh: refuses unsupported hardware and macOS versions
-# before any stage changes the machine.
+# before any stage changes the machine, then asks for the admin password.
 # Sourced by bin/provision; not executed on its own.
 #
-# This stage only reads. A refusal is a FAIL line plus return 2, in check
-# mode too: it is not a manual stop, so it never becomes ACTION or DIFF.
+# This stage changes nothing on the machine. A refusal is a FAIL line plus
+# return 2, in check mode too: it is not a manual stop, so it never becomes
+# ACTION or DIFF.
 #
 # at source: defines two global arrays and the functions; runs nothing.
 # calls:
@@ -12,16 +13,18 @@
 #   ├── _preflight_check_hardware
 #   │   ├── _preflight_probe_arm64
 #   │   └── _preflight_is_arm64
-#   └── _preflight_check_macos
-#       ├── _preflight_probe_product_version
-#       ├── _preflight_macos_major
-#       └── _preflight_macos_tier
-# outside: log_start, log, log_finish.
+#   ├── _preflight_check_macos
+#   │   ├── _preflight_probe_product_version
+#   │   ├── _preflight_macos_major
+#   │   └── _preflight_macos_tier
+#   └── _preflight_check_admin
+# outside: log_start, log, log_finish; sudo_ticket_live, sudo_acquire,
+#   sudo_keepalive_start.
 # contract: mod_preflight_run returns 0 to continue, 2 to refuse. Helpers
 #   answer through $REPLY.
 # globals: defines and reads PREFLIGHT_VERIFIED_MAJORS and
-#   PREFLIGHT_TOLERATED_MAJORS.
- 
+#   PREFLIGHT_TOLERATED_MAJORS. Reads CHECK_MODE.
+
 # The supported tiers. A major version moves to the verified tier only after
 # M4 verification passes on it; that move is an edit here.
 # idiom: typeset -ga declares an array (-a) that is global (-g) even if this
@@ -38,6 +41,12 @@ mod_preflight_run() {
   local -i refused=0
   _preflight_check_hardware || refused=1
   _preflight_check_macos    || refused=1
+
+  # The password is asked for only on a Mac the run supports.
+  # idiom: (( expr )) is an arithmetic test, true when expr is non-zero.
+  if (( ! refused )); then
+    _preflight_check_admin || refused=1
+  fi
 
   log_finish
   (( refused )) && return 2
@@ -96,11 +105,49 @@ _preflight_check_macos() {
   esac
 }
 
-# The two probes are the only places this module runs a command. Tests
-# replace them; everything below them takes text and is pure.
+# Asks for the password at most once, then keeps the ticket valid in the
+# background. Returns 1 when sudo refuses.
+_preflight_check_admin() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+
+  # Check mode: no prompt and no loop.
+  # Anything but unset, empty or 0 means check mode, the same rule the
+  # converge helper uses: a mistyped flag must err toward asking nothing.
+  # idiom: ${CHECK_MODE:-} is empty when CHECK_MODE is unset, so the test
+  # also works under NO_UNSET.
+  if [[ -n ${CHECK_MODE:-} && $CHECK_MODE != 0 ]]; then
+    log NOTE 'admin password' 'not requested in check mode'
+    return 0
+  fi
+
+  # Reuse a valid ticket.
+  # A run started within a few minutes of another sudo in the same terminal
+  # finds a ticket and needs no prompt, and no ACTION line either.
+  if sudo_ticket_live; then
+    log OK 'admin password' 'existing sudo ticket still valid — not asked again'
+    sudo_keepalive_start
+    return 0
+  fi
+
+  # Ask once.
+  # sudo prints its own prompt below this line and reads the password from
+  # the terminal itself.
+  log ACTION 'admin password' 'type your Mac password at the prompt below.'
+  if ! sudo_acquire; then
+    # sudo's exit status is the same for a wrong password and for an
+    # account that is not an administrator, so the remedy names both.
+    log FAIL 'admin password' 'sudo refused it — check the password, and that this account is an administrator in System Settings → Users & Groups, then re-run'
+    return 1
+  fi
+  log OK 'admin password' 'accepted — sudo ticket kept valid for this run'
+  sudo_keepalive_start
+}
+
+# The two probes are the only places this module runs a command, apart from
+# sudo. Tests replace them; everything below them takes text and is pure.
 # Both return through $REPLY, the zsh convention, and use absolute paths, so
 # the answer cannot depend on what PATH holds.
- 
+
 # hw.optional.arm64 describes the hardware, not the calling process: it is 1
 # on Apple Silicon even when the terminal runs under Rosetta, where
 # `uname -m` reports x86_64. On Intel the key does not exist, so sysctl
