@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Requirements** | `docs/prd.md` v1.4 (change requests CR-1 to CR-18 merged) |
+| **Requirements** | `docs/prd.md` v1.5 (change requests CR-1 to CR-23 merged; CR-3 withdrawn) |
 | **Decisions** | Reasoning for every choice below is in `docs/adr/`. Index in §10. |
 
 ## 1. Overview
@@ -57,6 +57,7 @@ dotfiles/
 ├── docs/
 │   ├── prd.md
 │   ├── prd-v1.4-change-requests.md
+│   ├── prd-v1.5-change-requests.md
 │   ├── architecture.md
 │   ├── release-plan.md
 │   ├── working-agreements.md
@@ -118,7 +119,7 @@ Arguments after the command are passed through, for example `… bootstrap.zsh)"
 | 1 | Preflight | `preflight` | FR-2.1–2.3, CR-1 | Bail-outs; admin password prompt |
 | 2 | Per-machine inputs | `inputs` | FR-3 | One prompt for missing `.env` keys |
 | 3 | Security baseline | `security` | FR-5 | No (FileVault is a warning) |
-| 4 | Packages and apps | `brew` | FR-6, CR-8, CR-10, CR-11 | No |
+| 4 | Packages and apps | `brew` | FR-6, CR-8, CR-10, CR-11 | Homebrew's own password prompt, for a package installer that needs root (FR-2.3) |
 | 5 | Runtimes | `runtimes` | FR-7, FR-12 | No |
 | 6 | Dotfiles | `dotfiles` | FR-8, CR-14 | No |
 | 7 | Identity | `identity` | FR-9 | GitHub login; SSH passphrase (first run) |
@@ -126,6 +127,8 @@ Arguments after the command are passed through, for example `… bootstrap.zsh)"
 | 9 | Summary | *(provision)* | FR-13, FR-15.3 | No |
 
 Any stage returning 1 or 2 ends the run. The summary still prints (FR-15.3).
+
+**Root before Homebrew.** Homebrew resets the sudo ticket on every `brew` command except fast-path ones such as `shellenv`, and the Homebrew installer ends by running `brew` (ADR-0008, spike S-2). Every stage that needs root therefore runs before the first `brew` command that is not a fast-path one, which on a fresh run is the Homebrew install. A root stage placed after it prompts for the password again and adds a manual stop (M2).
 
 The summary is logged under the module name `summary`:
 
@@ -137,7 +140,7 @@ HH:MM:SS  NOTE     [summary]         stopped at <stage> — fix what it reported
 
 The first line is replaced by the second in `--check` mode (FR-16.1). The third appears only when a stage ended the run. Every module is loaded before the first stage runs, so a missing or broken module fails before any change. A stage that returns 1 without a `FAIL` line, or returns anything other than 0, 1 or 2, gets a `FAIL` from `bin/provision`, so exit code 1 always has a line naming its source.
 
-**Expected manual stops on a fresh run:** Command Line Tools installer (1), admin password (1), per-machine inputs (1), GitHub login (1), SSH passphrase (1). Five, against a budget of 12 (M2).
+**Expected manual stops on a fresh run:** Command Line Tools installer (1), admin password (1), per-machine inputs (1), Homebrew's password prompt for a package installer that needs root, today only `microsoft-office` (1), GitHub login (1), SSH passphrase (1). Six, against a budget of 12 (M2). Each further package whose installer needs root adds one.
 
 ## 5. Module boundaries
 
@@ -198,7 +201,7 @@ Three documented exceptions keep the same contract but change the output:
 `lib/log.zsh` is the only code that writes to the terminal (FR-15.4, ADR-0009). It exposes three functions:
 
 ```zsh
-log_start <module> <item-count>        # ▶ header; sets the current module
+log_start <module>                     # ▶ header; sets the current module
 log <STATUS> <subject> <message>       # every other line; an empty subject prints the message alone
 log_finish                             # ■ header with this module's counts
 ```
@@ -240,7 +243,7 @@ log_finish                             # ■ header with this module's counts
 
 ## 9. Privileges
 
-Preflight asks for the admin password once (`sudo -v`). A background loop refreshes the sudo ticket about every 60 seconds and stops when the run ends. Only commands that need root use `sudo`; the program itself never runs as root, because Homebrew refuses to. Details and rejected alternatives: ADR-0008.
+Preflight asks for the admin password once (`sudo -v`). A background loop refreshes the sudo ticket about every 60 seconds and stops when the run ends. The ticket lasts until the first `brew` command that is not a fast-path one, because Homebrew resets it (§4, "Root before Homebrew"). After that, our code never asks for the password; a package installer that needs root makes Homebrew ask (FR-2.3). Only commands that need root use `sudo`; the program itself never runs as root, because Homebrew refuses to. Details and rejected alternatives: ADR-0008.
 
 ## 10. ADR index
 
@@ -270,7 +273,7 @@ Preflight asks for the admin password once (`sudo -v`). A background loop refres
 | DEC-6 | Two tiers: 27 verified, 26 tolerated with a warning | PO | CR-1 |
 | DEC-7 | Fresh-run evidence from one planned wipe at release | PO | CR-4 |
 | DEC-8 | Check mode in v1 as a SHOULD | PO | CR-5 |
-| DEC-9 | Upgrade the Mac to 27 before sprint 1 starts | PO | — |
+| DEC-9 | *Superseded by DEC-37* (upgrade the Mac to 27 before sprint 1 starts) | PO | — |
 | DEC-10R | zsh 5.9 for all code (overrides DEC-10, bash 3.2) | PO | ADR-0002 |
 | DEC-11 | The bootstrap is a loader, not the provisioner | TL | ADR-0003 |
 | DEC-12 | *Withdrawn* (ShellCheck scope) | PO | CR-7 |
@@ -299,6 +302,7 @@ Preflight asks for the admin password once (`sudo -v`). A background loop refres
 | DEC-34 | mise runtimes upgrade only with `--upgrade`; Homebrew upgrades every run | PO | CR-11 |
 | DEC-35 | Dotfile linking per ADR-0007: own code, one symlink per file, git config split | PO | ADR-0007 |
 | DEC-36 | License: MIT | PO | `LICENSE` (sprint 1, issue 1) |
+| DEC-37 | The Mac stays on macOS 26 through sprint 7 and is upgraded to 27 before sprint 8. Supersedes DEC-9. Fixtures and live checks from sprints 2 to 7 are repeated on 27 after the upgrade | PO | `docs/release-plan.md`, ADR-0004 |
 
 ## 12. Code comments
 
@@ -451,3 +455,4 @@ Example of a function body:
 | 1.2 | 2026-10-02 | §3: exit code 2 covers preflight refusals and takes precedence over 1. §6: preflight refusals are `FAIL` lines, never `ACTION` or `DIFF` (sprint 1, preflight story). |
 | 1.3 | 2026-10-03 | §3: loader steps updated for check mode without a checkout, the Command Line Tools completion check, and the occupied-directory `FAIL` (sprint 1, issue 8; ADR-0003 v0.3). |
 | 1.4 | 2026-10-04 | §12 added: code comment standard (four comment kinds, header notes with call tree, idiom exclusions). |
+| 1.5 | 2026-12-06 | Requirements now PRD v1.5. §2: v1.5 change-request file. §4: root stages run before the first non-fast-path `brew` command; Homebrew's prompt makes six expected stops (CR-20, spike S-2). §7: `log_start <module>`, no item count (CR-22). §9: the ticket lasts until Homebrew resets it. §11: DEC-37 added; DEC-9 superseded. |

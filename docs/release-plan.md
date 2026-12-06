@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Scope** | PRD v1.4 |
+| **Scope** | PRD v1.5 |
 | **Planning depth** | Sprint 1 is broken down into issues (`docs/backlog/sprint-01.md`). Later sprints list a goal and candidate stories only. |
 
 ## How to read this plan
@@ -11,7 +11,7 @@
 - A **sprint** is a small set of commits that leaves the repo runnable and produces a result the PO can see in the terminal. There is no calendar and no velocity tracking.
 - An **epic** is a group of related stories. On GitHub, epics are labels (`epic/…`).
 - A **spike** is a time-boxed, **read-only** investigation on the stakeholder's Mac. It produces a findings file in `docs/spikes/` and, where useful, captured command output in `tests/fixtures/`. Spikes never change system state, because the test machine is the stakeholder's only Mac (ADR-0004).
-- **Prerequisite:** the Mac is on macOS 27 before sprint 1 starts (DEC-9).
+- **macOS version:** the Mac stays on macOS 26 through sprint 7 and is upgraded to 27 before sprint 8 (DEC-37, superseding DEC-9). Until then every live run is on the tolerated tier, and fixtures and live checks from sprints 2 to 7 are repeated on 27 after the upgrade.
 
 ## Epics
 
@@ -51,7 +51,7 @@ Stories: see `docs/backlog/sprint-01.md` (10 issues: 1 chore for scaffolding, 1 
 
 ### Sprint 2 — Admin rights and the security baseline
 
-**Goal:** one password prompt covers the whole run; the firewall is on; FileVault is reported.
+**Goal:** our code asks for the admin password once; the firewall is on; FileVault is reported.
 
 Candidate stories:
 - Admin password once, plus the sudo keep-alive (FR-2.3, ADR-0008).
@@ -108,6 +108,8 @@ Candidate stories:
 **Goal:** the settings manifest converges for Dock, Spaces and Finder, with one compact line per intent.
 
 Candidate stories:
+- Upgrade the Mac to macOS 27, before any other sprint 8 story (DEC-37).
+- Repeat on macOS 27 the fixture captures and live checks from sprints 2 to 7. Fixtures captured on 26 keep their version-named files; 27 captures are added beside them (DEC-37).
 - Spike S-7: on macOS 27, find the working key for each remaining ⚠ Finder row in §8.4. Read-only.
 - Parser and engine per ADR-0006; restart the Dock and Finder (FR-10.1, FR-10.3).
 - Dock, Spaces and Finder entries, with effect verification recorded (FR-10.2, M4).
@@ -142,3 +144,4 @@ Candidate stories:
 | 0.1 | 2026-09-28 | First draft. Sprint 0 folded into sprint 1. |
 | 1.0 | 2026-09-28 | No content changes; version aligned with the charter. |
 | 0.2 | 2026-09-28 | Applied CR-12 to CR-18: 10 sprints; spikes S-3 and S-5 cancelled; E10 removed; E4 renamed. |
+| 1.1 | 2026-12-06 | Scope is PRD v1.5. The macOS 27 prerequisite is replaced by DEC-37; sprint 8 gains the upgrade and the repeat verification. Sprint 2 goal follows CR-20. |

@@ -5,11 +5,11 @@
 | **Status** | Accepted |
 | **Date** | 2026-09-28 |
 | **Deciders** | Tech lead (library), PO (API shape and vocabulary) |
-| **Related** | DEC-27, DEC-28, DEC-29, DEC-30; FR-15, §8.5; CR-9, CR-10, CR-18 |
+| **Related** | DEC-27, DEC-28, DEC-29, DEC-30; FR-15, §8.5; CR-9, CR-10, CR-18, CR-22 |
 
 ## Context
 
-§8.5 fixes the line anatomy, a status vocabulary, per-module start and finish headers with counts, a compact form for settings, color rules, and stderr for `FAIL`. Every line must comply (FR-15.4). The only exception is Homebrew's own output (CR-10).
+§8.5 fixes the line anatomy, a status vocabulary, per-module start headers, per-module finish headers with counts, a compact form for settings, color rules, and stderr for `FAIL`. Every line must comply (FR-15.4). The only exception is Homebrew's own output (CR-10).
 
 CR-18 reduced the vocabulary to `OK`, `CHANGED`, `DIFF`, `FAIL`, `WARN`, `ACTION` and `NOTE`, with exactly one line per managed item.
 
@@ -20,7 +20,7 @@ CR-18 reduced the vocabulary to `OK`, `CHANGED`, `DIFF`, `FAIL`, `WARN`, `ACTION
 **One library, `lib/log.zsh`, is the only code allowed to print. It has three functions:**
 
 ```zsh
-log_start <module> <item-count>        # ▶ header; sets the current module
+log_start <module>                     # ▶ header; sets the current module
 log <STATUS> <subject> <message>       # every other line
 log_finish                             # ■ header with this module's counts
 ```
@@ -51,3 +51,4 @@ log_finish                             # ■ header with this module's counts
 | --- | --- | --- |
 | 0.1 | 2026-09-28 | Accepted during chartering (one function per status). |
 | 0.2 | 2026-09-28 | Table-driven `log` function and reduced vocabulary (DEC-29, DEC-30, CR-18). |
+| 0.3 | 2026-12-06 | `log_start` takes the module only; the start header carries no item count (CR-22). Edited under working agreements §6 to follow an approved CR that leaves the decision standing. |
