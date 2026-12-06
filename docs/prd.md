@@ -2,10 +2,10 @@
 
 |  |  |
 | --- | --- |
-| **Status** | v1.4 — **Approved**: change requests CR-1 to CR-18 merged, 2026-09-29; Ready for development |
+| **Status** | v1.5 — **Approved**: change requests CR-19 to CR-23 merged, 2026-12-06; Ready for development |
 | **Stakeholder / sole user** | Repo owner |
 | **Product owner** | Claude (mock PO exercise) |
-| **Last updated** | 2026-09-29 |
+| **Last updated** | 2026-12-06 |
 
 ---
 
@@ -25,7 +25,7 @@ The repository is the **source of truth for the machine's minimum configuration*
 | --- | --- | --- | --- |
 | M1 | ~~Fresh-run duration~~ | *Removed in v1.2* | — |
 | M2 | Manual stops, fresh run | ≤ 12 | A manual stop is any point where execution halts to wait for user input. A bail-out that requires a re-run counts as one stop. Manual setup noted in the Brewfile (FR-13) is excluded. |
-| M3 | Convergence (the machine already matches the declared state, so a second run finds nothing to change) | Second consecutive run makes 0 changes other than upstream releases, and has 0 manual stops | Run summary output (FR-15.3). |
+| M3 | Convergence (the machine already matches the declared state, so a second run finds nothing to change) | Second consecutive run makes 0 changes other than upstream releases, and has 0 manual stops other than the admin password prompt (FR-2.3). | Run summary output (FR-15.3). |
 | M4 | Settings take effect | 100% of declared settings verified effective on the verified-tier macOS version (NFR-5) | Verification evidence per setting (§8.4), collected on the stakeholder's Mac on its installed version. Settings not verifiable there are listed as unverified in the repo. |
 
 ## 4. User and context
@@ -94,7 +94,7 @@ The run stops before making any changes if a preflight check fails. Exception: t
 
 - **FR-2.1 (MUST)** Verify Apple Silicon. On Intel, exit with a clear message.
 - **FR-2.2 (MUST)** Verify the macOS version is in the verified or tolerated tier (NFR-5). Otherwise, exit with a message.
-- **FR-2.3 (MUST)** Request the admin password once. Admin privileges persist for the whole run so there is no second password prompt.
+- **FR-2.3 (MUST)** Request the admin password once, in preflight. The program never asks for it again itself. Homebrew may ask once more for each package whose installer needs root.
 - ~~FR-2.4, FR-2.5~~ *Removed in v1.4 (CR-13, CR-12).*
 
 *Acceptance:* Each failing condition produces a named, actionable message and a non-zero exit, and no system changes are made.
@@ -367,7 +367,7 @@ HH:MM:SS  STATUS   [module]  subject: message
 
 | Event | STATUS | Color | Phrasing rule | Example message |
 | --- | --- | --- | --- | --- |
-| Module start | `▶` | bold | `start — <n> items` | `start — 19 items` |
+| Module start | `▶` | bold | `start` | `start` |
 | Already correct (no-op) | `OK` | dim | `already <state> — skipping` | `git: already installed — skipping` |
 | Changed and verified | `CHANGED` | green | past tense, then `— verified` (from a read-back of real state) | `neovim: installed — verified` |
 | Check mode: item would change | `DIFF` | cyan | observed state, then `— would change` | `Screenshots folder: missing — would change` |
@@ -381,6 +381,7 @@ HH:MM:SS  STATUS   [module]  subject: message
 
 - **Line counts.** Every managed item emits exactly **one** line: `OK` if already correct, `CHANGED` if applied and the read-back confirms it, `DIFF` in check mode, or `FAIL`. On a converged machine the output is a quiet column of dim `OK`s, so anything in color needs attention.
 - **`CHANGED` means verified.** It is printed only after reading the state back confirmed the effect (see M4). A command that succeeded without the effect is a `FAIL`.
+- **Checks that are not managed items.** The phrasing rules in the status vocabulary describe managed items. A check with nothing to apply, such as a preflight check, states the fact it found: `OK` as `<value> — <verdict>`, for example `macOS: 27.0 — verified tier`. `FAIL` keeps its rule.
 - **Color is used only when output is a terminal (TTY) and `NO_COLOR` is unset** (the no-color.org convention). Without color, every line still reads correctly from its STATUS tag.
 - **`FAIL` lines go to stderr.** All other lines go to stdout.
 - **Secrets never appear in output.** Passphrase entry does not echo.
@@ -402,12 +403,12 @@ HH:MM:SS  STATUS   [defaults.<area>]  <Intent label> ....  <current> → <desire
 **Illustrative excerpt** (values are examples, not measurements):
 
 ```
-10:41:02  ▶        [dotfiles]        start — 9 items
+10:41:02  ▶        [dotfiles]        start
 10:41:02  OK       [dotfiles]        ~/.config/starship.toml: already linked — skipping
 10:41:02  WARN     [dotfiles]        ~/.zshrc: existing file backed up to ~/.zshrc.bak-20260927-104102
 10:41:02  CHANGED  [dotfiles]        ~/.zshrc: linked — verified
 10:41:03  ■        [dotfiles]        finish — 1 changed · 8 ok · 0 failed
-10:41:40  ▶        [defaults.dock]   start — 7 settings
+10:41:40  ▶        [defaults.dock]   start
 10:41:40  OK       [defaults.dock]   Icon size ..........  48 → 48            no change
 10:41:40  CHANGED  [defaults.dock]   Auto-hide delay ....  0.5 → 0            verified
 10:41:40  CHANGED  [defaults.dock]   Hide recent apps ...  (unset) → false    verified
@@ -446,7 +447,7 @@ The stakeholder may override any of these. Silence means accepted.
 | --- | --- | --- | --- |
 | D1 | ~~Stakeholder config files~~ *Replaced in v1.3 by dev-team templates (FR-8.6)* | — | — |
 | D2 | ~~VS Code extension list~~ *Removed in v1.2 (Settings Sync)* | — | — |
-| D3 | ~~A wipeable test Mac per supported version~~ Resolved v1.4: the stakeholder's single Mac, on the verified-tier macOS version. Not wipeable during development. No virtual machines. | Stakeholder | Verification |
+| D3 | ~~A wipeable test Mac per supported version~~ Resolved v1.4, amended v1.5: the stakeholder's single Mac. Not wipeable during development. No virtual machines. M4 evidence comes from the verified-tier version (NFR-5). | Stakeholder | Verification |
 
 ## 12. Risks
 
@@ -516,3 +517,4 @@ No open questions remain.
 | 1.3 | 2026-09-27 | Resolved OQ-3, OQ-4. D1 replaced by dev-team config templates (FR-8.6 rewritten, §8.3 restructured). Status: Ready for sign-off. |
 | 1.3 | 2026-09-27 | Stakeholder sign-off recorded. No content changes. |
 | 1.4 | 2026-09-29 | Merged change requests CR-1 to CR-18 from chartering (`docs/prd-v1.4-change-requests.md`; CR-3 withdrawn). Supported versions 26/27 in two tiers; single-Mac testing and release wipe; check mode (FR-16); Brewfile notes replace the checklist; Homebrew upgrades every run; zsh gate replaces shellcheck; removed FR-2.4, FR-2.5, FR-4, FR-11, FR-12.1, FR-13.2; slimmer templates (FR-8.6); clone-based bootstrap; six §8.4 rows removed; reduced §8.5 vocabulary. |
+| 1.5 | 2026-12-06 | Merged change requests CR-19 to CR-23 (`docs/prd-v1.5-change-requests.md`). §8.5: phrasing rule for checks that are not managed items (CR-19); the start header has no item count (CR-22). FR-2.3: our code asks for the admin password once, and Homebrew may ask again for a package installer that needs root (CR-20, spike S-2). M3 excludes the admin password prompt (CR-21). D3 no longer ties the Mac to the verified tier (CR-23). |
