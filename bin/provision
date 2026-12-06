@@ -12,9 +12,9 @@
 # summary.
 #
 # at run: sets NO_UNSET and PIPE_FAIL, defines the globals, sources
-#   lib/log.zsh and lib/converge.zsh, defines the functions, then calls
-#   provision_main "$@" on the last line. Modules are sourced later, inside
-#   _provision_load_modules.
+#   lib/log.zsh, lib/converge.zsh and lib/sudo.zsh, sets the exit and
+#   Ctrl-C traps, defines the functions, then calls provision_main "$@" on
+#   the last line. Modules are sourced later, inside _provision_load_modules.
 # calls:
 #   provision_main
 #   ├── _provision_usage
@@ -22,9 +22,13 @@
 #   ├── _provision_run_stages
 #   ├── _provision_summary
 #   └── _provision_total
-# outside: log, and mod_<stage>_run for each stage in PROVISION_STAGES.
+#   TRAPEXIT
+#   └── sudo_keepalive_stop
+# outside: log, sudo_keepalive_stop, and mod_<stage>_run for each stage in
+#   PROVISION_STAGES.
 # contract: provision_main returns the script's exit code: 0 no failure,
-#   1 at least one FAIL, 2 a stage returned 2, 64 unknown option.
+#   1 at least one FAIL, 2 a stage returned 2, 64 unknown option. Ctrl-C
+#   exits 130.
 # globals: defines DOTFILES_DIR, CHECK_MODE, UPGRADE_MODE, PROVISION_STAGES
 #   and _PROVISION_STOPPED_AT. Reads LOG_COUNTS; sets LOG_MODULE.
 
@@ -55,6 +59,24 @@ typeset -g _PROVISION_STOPPED_AT=''
 
 source $DOTFILES_DIR/lib/log.zsh
 source $DOTFILES_DIR/lib/converge.zsh
+source $DOTFILES_DIR/lib/sudo.zsh
+
+# Stop the sudo keep-alive whenever the run ends.
+# These traps must be set here, at the top level of the script. A trap set
+# inside a function belongs to that function and ends when it returns.
+# idiom: TRAPEXIT is a function zsh runs when the script exits, whatever
+# the exit code. TRAPINT runs on Ctrl-C, the signal SIGINT.
+TRAPEXIT() {
+  emulate -L zsh
+  sudo_keepalive_stop
+}
+# Without this trap, Ctrl-C ends the script without running TRAPEXIT, and
+# the background loop ignores Ctrl-C. 130 is the usual exit code after
+# Ctrl-C: 128 plus the signal's number, 2.
+TRAPINT() {
+  emulate -L zsh
+  exit 130
+}
 
 provision_main() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL

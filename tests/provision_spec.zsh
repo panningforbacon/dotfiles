@@ -1,13 +1,17 @@
-# Fixture tests for bin/provision (docs/architecture.md §3, §4; FR-15.3, FR-16.1).
+# Fixture tests for bin/provision (docs/architecture.md §3, §4; FR-15.3, FR-16.1; ADR-0008).
 # The real script and the real lib/ are copied into a temporary checkout whose
 # modules/ holds stubs, so stage order, stopping, the summary and the exit
 # code are tested end to end without touching the machine.
 
 Describe 'bin/provision'
+  Include "$SHELLSPEC_PROJECT_ROOT/tests/support/sudo_stub.zsh"
+
   TREE="$SHELLSPEC_TMPBASE/checkout"
 
   # Each stub freezes the clock, reports the modes it sees, optionally logs
-  # one line or reads an unset parameter, and returns the status the test set.
+  # one line, starts the sudo keep-alive and records its PID, waits to be
+  # interrupted or reads an unset parameter, and returns the status the test
+  # set.
   write_stub() {
     print -r -- "
 _log_now() { REPLY=10:41:02 }
@@ -16,6 +20,13 @@ mod_$1_run() {
   log_start $1
   log NOTE '' \"check=\$CHECK_MODE upgrade=\$UPGRADE_MODE\"
   [[ -n \${STUB_${1}_LOG:-} ]] && log \$STUB_${1}_LOG item 'stub line'
+  if [[ -n \${STUB_${1}_KEEPALIVE:-} ]]; then
+    sudo_keepalive_start
+    print -r -- \$_SUDO_KEEPALIVE_PID > \$STUB_${1}_KEEPALIVE
+  fi
+  if [[ -n \${STUB_${1}_HANG:-} ]]; then
+    zselect -t 3000
+  fi
   if [[ -n \${STUB_${1}_CRASH:-} ]]; then
     setopt NO_UNSET
     : \$never_set
@@ -32,9 +43,14 @@ mod_$1_run() {
     cp -R $SHELLSPEC_PROJECT_ROOT/lib $TREE/lib
     write_stub preflight
     write_stub defaults
+    write_sudo_stub $TREE/sudo-stub
+    : > $TREE/sudo-stub/ticket
     unset NO_COLOR CHECK_MODE UPGRADE_MODE
     unset STUB_preflight_LOG STUB_preflight_RC STUB_preflight_CRASH
-    unset STUB_defaults_LOG STUB_defaults_RC
+    unset STUB_preflight_KEEPALIVE STUB_preflight_HANG
+    unset STUB_defaults_LOG STUB_defaults_RC STUB_defaults_CRASH
+    unset STUB_defaults_KEEPALIVE STUB_defaults_HANG
+    export DOTFILES_SUDO=$TREE/sudo-stub/sudo DOTFILES_SUDO_REFRESH=1
   }
   BeforeEach 'setup'
 
@@ -170,6 +186,70 @@ mod_$1_run() {
       The stderr should include 'FAIL     [provision]       provision: stopped by the zsh error above'
       The stdout should include 'run: 0 changed · 0 ok · 1 failed'
       The stdout should not include '[defaults]'
+    End
+  End
+
+  Describe 'the sudo keep-alive ends with the run (ADR-0008)'
+    loop_pid() { print -r -- "$(<$TREE/loop.pid)" }
+
+    Describe 'whatever the exit code'
+      Parameters
+        0  ''     ''
+        2  ''     ''
+        1  ''     'mod_defaults_run returned 1 without a FAIL line'
+        1  crash  'stopped by the zsh error above'
+      End
+
+      It "exit $1${2:+ after a zsh error}: no keep-alive process remains"
+        export STUB_preflight_KEEPALIVE=$TREE/loop.pid STUB_defaults_RC=$1
+        [[ -n $2 ]] && export STUB_defaults_CRASH=1
+        When run provision
+        The status should equal $1
+        The stdout should include '[summary]'
+        The value "$(loop_state $(loop_pid))" should equal gone
+        if [[ -z $3 ]]; then
+          The stderr should equal ''
+        else
+          The stderr should include "$3"
+        fi
+      End
+    End
+
+    # Ctrl-C reaches every process attached to the terminal, so the run is
+    # started in a pseudo-terminal (zsh/zpty) and sent a real Ctrl-C there.
+    # The wrapper shell survives it, to report the exit code.
+    interrupted() {
+      emulate -L zsh; setopt EXTENDED_GLOB
+      zmodload zsh/zpty zsh/zselect
+      local out='' chunk pidfile=$TREE/loop.pid
+      local -i i
+      export STUB_preflight_KEEPALIVE=$pidfile STUB_defaults_HANG=1
+      zpty provpty "/bin/zsh -f -c 'TRAPINT() { return 0 }; ${(q)TREE}/bin/provision; print -r -- rc=\$?'"
+      # Wait for the loop to start, at most 5 s.
+      for (( i = 0; i < 50; i++ )); do
+        [[ -s $pidfile ]] && break
+        zselect -t 10
+      done
+      print -r -- "before=$(loop_state $(<$pidfile))"
+      zpty -w -n provpty $'\C-c'
+      # Read until the exit code appears, at most 10 s.
+      for (( i = 0; i < 100; i++ )); do
+        while zpty -r -t provpty chunk; do out+=$chunk; done
+        [[ $out == *rc=<->* ]] && break
+        zselect -t 10
+      done
+      zpty -d provpty
+      # idiom: (#b) turns on backreferences; the parenthesised part of the
+      # match lands in $match[1].
+      [[ $out == (#b)*rc=(<->)* ]] && print -r -- "rc=$match[1]"
+      print -r -- "after=$(loop_state $(<$pidfile))"
+    }
+
+    It 'Ctrl-C: exit 130, and no keep-alive process remains'
+      When call interrupted
+      The line 1 of stdout should equal 'before=running'
+      The line 2 of stdout should equal 'rc=130'
+      The line 3 of stdout should equal 'after=gone'
     End
   End
 
