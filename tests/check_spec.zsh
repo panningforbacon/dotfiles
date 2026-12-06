@@ -151,7 +151,7 @@ Describe 'scripts/check'
     It 'passes when both steps pass, under the check module'
       When call check_main $TREE
       The status should equal 0
-      The line 1 of stdout should end with '[check]           start — 6 items'
+      The line 1 of stdout should end with '[check]           start'
       The stdout should include '[check]           finish — 0 changed · 6 ok · 0 failed'
       The stderr should equal ''
     End

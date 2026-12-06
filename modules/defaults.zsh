@@ -20,7 +20,7 @@
 
 mod_defaults_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  log_start defaults 1
+  log_start defaults
 
   # idiom: local -i declares an integer.
   local -i failed=0

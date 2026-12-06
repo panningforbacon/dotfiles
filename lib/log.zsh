@@ -2,7 +2,7 @@
 # lib/log.zsh: the only code that prints.
 # Sourced by bin/provision; not executed on its own.
 #
-#   log_start <module> <item-count>     ▶ header; sets LOG_MODULE
+#   log_start <module>                  ▶ header; sets LOG_MODULE
 #   log <STATUS> <subject> <message>    every other line
 #   log_finish                          ■ header with LOG_MODULE's counts
 #
@@ -58,11 +58,12 @@ typeset -gA LOG_COUNTS
 log_start() {
   emulate -L zsh
 
-  # Reject a malformed call.
+  # Reject a malformed call. An empty name counts as no module: it would
+  # print [] and key the counters under ':'.
   # idiom: inside (( )), a bare # is the argument count, the same as $#.
-  # idiom: <-> is a zsh glob that matches any non-negative integer.
-  if (( # != 2 )) || [[ $2 != <-> ]]; then
-    _log_misuse "log_start got '$*'" "call log_start <module> <item-count>"
+  # idiom: [[ -z $1 ]] is true when $1 is empty or unset.
+  if (( # != 1 )) || [[ -z $1 ]]; then
+    _log_misuse "log_start got '$*'" "call log_start <module>"
     return 1
   fi
 
@@ -76,7 +77,7 @@ log_start() {
   done
 
   # Print the header.
-  _log_emit 1 $_LOG_HEADER_SGR $_LOG_START_TAG "start — $2 items"
+  _log_emit 1 $_LOG_HEADER_SGR $_LOG_START_TAG start
 }
 
 log() {

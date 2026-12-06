@@ -70,15 +70,37 @@ Describe 'lib/log.zsh'
       The stderr should equal '10:41:02  FAIL     [dotfiles]        log: expected 3 arguments, got 2 — call log STATUS subject message'
     End
 
-    It 'rejects a non-numeric item count in log_start'
-      When call log_start brew many
+    # A rejected log_start leaves LOG_MODULE alone, so its FAIL is counted
+    # under the module that was current, and the run still exits 1.
+    It 'turns log_start with no module into a FAIL'
+      When call log_start
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: log_start got 'brew many' — call log_start <module> <item-count>"
+      The stdout should equal ''
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: log_start got '' — call log_start <module>"
+      The variable LOG_MODULE should equal 'dotfiles'
+      The value "${LOG_COUNTS[dotfiles:failed]}" should equal 1
+    End
+
+    It 'turns log_start with an empty module into a FAIL'
+      When call log_start ''
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: log_start got '' — call log_start <module>"
+      The value "${LOG_COUNTS[dotfiles:failed]}" should equal 1
+    End
+
+    It 'turns log_start with an item count, the old form, into a FAIL (CR-22)'
+      When call log_start brew 3
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: log_start got 'brew 3' — call log_start <module>"
+      The variable LOG_MODULE should equal 'dotfiles'
+      The value "${LOG_COUNTS[dotfiles:failed]}" should equal 1
     End
 
     # A misuse must make the run exit 1 (FR-15.1), so it has to reach the failed count.
     module_with_typo() {
-      log_start dotfiles 1
+      log_start dotfiles
       log OKK git whatever 2>/dev/null
       log_finish
     }
@@ -89,14 +111,26 @@ Describe 'lib/log.zsh'
   End
 
   Describe 'headers'
-    It 'prints the start header and sets the module'
-      When call log_start defaults.dock 7
-      The stdout should equal '10:41:02  ▶        [defaults.dock]   start — 7 items'
+    It 'prints the start header with no item count and sets the module (CR-22)'
+      When call log_start defaults.dock
+      The status should be success
+      The stdout should equal '10:41:02  ▶        [defaults.dock]   start'
+      The stderr should equal ''
       The variable LOG_MODULE should equal 'defaults.dock'
     End
 
+    It 'zeroes the counts a module already had (FR-15.5)'
+      restart() {
+        log_start dotfiles; log OK a 'already linked — skipping'; log FAIL b 'x — y' 2>/dev/null
+        log_start dotfiles; log_finish
+      }
+      When call restart
+      The line 4 of stdout should equal '10:41:02  ■        [dotfiles]        finish — 0 changed · 0 ok · 0 failed'
+      The value "${LOG_COUNTS[dotfiles:would_change]}" should equal 0
+    End
+
     module_run() {
-      log_start dotfiles 6
+      log_start dotfiles
       log OK a 'already linked — skipping'
       log OK b 'already linked — skipping'
       log CHANGED c 'linked — verified'
@@ -107,14 +141,14 @@ Describe 'lib/log.zsh'
     }
     It 'prints the finish header with this module'"'"'s counts'
       When call module_run
-      The line 1 of stdout should equal '10:41:02  ▶        [dotfiles]        start — 6 items'
+      The line 1 of stdout should equal '10:41:02  ▶        [dotfiles]        start'
       The line 7 of stdout should equal '10:41:02  ■        [dotfiles]        finish — 1 changed · 2 ok · 1 failed'
     End
 
     It 'keeps each module'"'"'s counts, including would-change, for the run summary'
       two_modules() {
-        log_start one 1; log CHANGED a 'done — verified'; log_finish
-        log_start two 2; log OK b 'already set — skipping'; log DIFF c 'unset — would change'; log_finish
+        log_start one; log CHANGED a 'done — verified'; log_finish
+        log_start two; log OK b 'already set — skipping'; log DIFF c 'unset — would change'; log_finish
       }
       When call two_modules
       The stdout should include 'finish — 1 changed · 0 ok · 0 failed'
@@ -152,8 +186,8 @@ Describe 'lib/log.zsh'
       End
 
       It 'prints headers bold'
-        When call log_start dotfiles 1
-        The stdout should equal "${ESC}[1m10:41:02  ▶        [dotfiles]        start — 1 items${ESC}[0m"
+        When call log_start dotfiles
+        The stdout should equal "${ESC}[1m10:41:02  ▶        [dotfiles]        start${ESC}[0m"
       End
 
       It 'turns color off when NO_COLOR is set'

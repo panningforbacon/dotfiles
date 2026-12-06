@@ -86,8 +86,7 @@ check_tests() {
 check_main() {
   emulate -L zsh
   local root=$1 syntax_rc tests_rc
-  check_syntax_files $root
-  log_start check $(( $#reply + 1 ))    # every file, plus the suite
+  log_start check
   check_syntax $root; syntax_rc=$?
   # Not short-circuited: one run reports everything that is wrong.
   check_tests $root;  tests_rc=$?

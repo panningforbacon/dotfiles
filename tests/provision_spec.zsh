@@ -13,7 +13,7 @@ Describe 'bin/provision'
 _log_now() { REPLY=10:41:02 }
 mod_$1_run() {
   emulate -L zsh
-  log_start $1 1
+  log_start $1
   log NOTE '' \"check=\$CHECK_MODE upgrade=\$UPGRADE_MODE\"
   [[ -n \${STUB_${1}_LOG:-} ]] && log \$STUB_${1}_LOG item 'stub line'
   if [[ -n \${STUB_${1}_CRASH:-} ]]; then
@@ -83,8 +83,8 @@ mod_$1_run() {
       export STUB_preflight_LOG=OK STUB_defaults_LOG=CHANGED
       When run provision
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start — 1 items'
-      The line 5 of stdout should equal '10:41:02  ▶        [defaults]        start — 1 items'
+      The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start'
+      The line 5 of stdout should equal '10:41:02  ▶        [defaults]        start'
       The line 9 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
       The lines of stdout should equal 9
       The stderr should equal ''
