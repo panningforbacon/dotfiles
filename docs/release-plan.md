@@ -4,7 +4,6 @@
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
 | **Scope** | PRD v1.5 |
-| **Planning depth** | Sprint 1 is broken down into issues (`docs/backlog/sprint-01.md`). Later sprints list a goal and candidate stories only. |
 
 ## How to read this plan
 

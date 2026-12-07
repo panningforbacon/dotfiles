@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft 0.3 — for PO review. Not ready until decisions D1 to D3 below are made. D4 is decided. |
+| **Status** | Draft 0.3 —  **accepted** by PO, 2026-12-06  |
 | **Milestone** | `Sprint 2 — Admin rights and the security baseline` |
 | **Goal** | Our code asks for the admin password once; the firewall is on; FileVault is reported. |
 | **How to use this file** | Create the milestone and issues by hand, as described in `docs/backlog/sprint-01.md`. New label needed: `epic/security`. |
