@@ -1,4 +1,5 @@
-# Fixture tests for bin/provision (docs/architecture.md §3, §4; FR-15.3, FR-16.1; ADR-0008).
+# Fixture tests for bin/provision (docs/architecture.md §3, §4; FR-13.1, FR-15.3, FR-16.1;
+# ADR-0008; sprint 4, D4).
 # The real script and the real lib/ are copied into a temporary checkout whose
 # modules/ holds stubs, so stage order, stopping, the summary and the exit
 # code are tested end to end without touching the machine.
@@ -110,8 +111,10 @@ mod_$1_run() {
   End
 
   Describe 'stages and summary'
-    It 'runs stages in array order and totals the counts (FR-15.3)'
-      export STUB_preflight_LOG=OK STUB_defaults_LOG=CHANGED
+    # HOME is moved off the temporary folder in the exit-0 examples, so the
+    # pointer shows the checkout's full path wherever that folder is.
+    It 'runs stages in array order, totals the counts, and ends with the Brewfile pointer (FR-15.3, FR-13.1)'
+      export STUB_preflight_LOG=OK STUB_defaults_LOG=CHANGED HOME=$TREE/home
       When run provision
       The status should equal 0
       The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start'
@@ -120,15 +123,18 @@ mod_$1_run() {
       The line 11 of stdout should equal '10:41:02  ▶        [brew]            start'
       The line 14 of stdout should equal '10:41:02  ▶        [defaults]        start'
       The line 18 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
-      The lines of stdout should equal 18
+      The line 19 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
+      The lines of stdout should equal 19
       The stderr should equal ''
     End
 
-    It 'check mode: the summary reports the would-change count (FR-16.1)'
-      export STUB_preflight_LOG=OK STUB_defaults_LOG=DIFF
+    It 'check mode: the would-change count, then the Brewfile pointer (FR-16.1, D4)'
+      export STUB_preflight_LOG=OK STUB_defaults_LOG=DIFF HOME=$TREE/home
       When run provision --check
       The status should equal 0
       The line 18 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
+      The line 19 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
+      The lines of stdout should equal 19
     End
 
     It 'a security FAIL stops the run before defaults; exit 1'
@@ -156,6 +162,7 @@ mod_$1_run() {
       The stdout should not include '[defaults]'
       The line 4 of stdout should equal '10:41:02  NOTE     [summary]         run: 0 changed · 0 ok · 1 failed'
       The line 5 of stdout should equal '10:41:02  NOTE     [summary]         stopped at preflight — fix what it reported, then re-run'
+      The lines of stdout should equal 5
       The stderr should equal '10:41:02  FAIL     [preflight]       item: stub line'
     End
 
@@ -166,6 +173,7 @@ mod_$1_run() {
       The stdout should not include '[defaults]'
       The line 4 of stdout should equal '10:41:02  NOTE     [summary]         run: 0 changed · 0 ok · 0 failed'
       The line 5 of stdout should equal '10:41:02  NOTE     [summary]         stopped at preflight — fix what it reported, then re-run'
+      The lines of stdout should equal 5
       The stderr should equal ''
     End
 
@@ -177,6 +185,56 @@ mod_$1_run() {
       The stdout should include 'run: 0 changed · 0 ok · 1 failed'
       The stdout should not include 'stopped at'
       The stderr should include 'FAIL     [preflight]'
+    End
+  End
+
+  # The pointer belongs to a clean run only: after exit 1 or 2 there is
+  # something to fix first, and the count line or the "stopped at" line
+  # stays last. Check mode follows the same rule.
+  Describe 'no Brewfile pointer unless the run exits 0 (FR-13.1, D4)'
+    run_in() { if [[ $1 == check ]]; then provision --check; else provision; fi }
+
+    Parameters
+      normal  FAIL  0  1  'ok · 1 failed'
+      check   FAIL  0  1  'ok · 1 failed'
+      normal  FAIL  1  1  'fix what it reported, then re-run'
+      check   FAIL  1  1  'fix what it reported, then re-run'
+      normal  ''    2  2  'fix what it reported, then re-run'
+      check   ''    2  2  'fix what it reported, then re-run'
+    End
+
+    It "$1 mode, preflight ${2:+logs $2 and }returns $3: exit $4, no pointer"
+      [[ -n $2 ]] && export STUB_preflight_LOG=$2
+      export STUB_preflight_RC=$3
+      When run run_in $1
+      The status should equal $4
+      The stdout should not include 'Per-package setup notes'
+      The stdout should end with "$5"
+      # FAIL lines go to stderr; a stage returning 2 here logs none.
+      if [[ -n $2 ]]; then
+        The stderr should equal '10:41:02  FAIL     [preflight]       item: stub line'
+      else
+        The stderr should equal ''
+      fi
+    End
+
+    It 'a zsh error inside a stage: exit 1, no pointer'
+      export STUB_preflight_CRASH=1
+      When run provision
+      The status should equal 1
+      The stdout should not include 'Per-package setup notes'
+      The stdout should end with 'run: 0 changed · 0 ok · 1 failed'
+      The stderr should include 'stopped by the zsh error above'
+    End
+  End
+
+  Describe 'the Brewfile pointer path (FR-13.1)'
+    It 'shows the checkout under HOME as ~, like the §8.5 example'
+      export HOME=${TREE:A:h}
+      When run provision
+      The status should equal 0
+      The line 17 of stdout should equal '10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ~/checkout/Brewfile'
+      The lines of stdout should equal 17
     End
   End
 
