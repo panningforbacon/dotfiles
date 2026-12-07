@@ -2,16 +2,22 @@
 # modules/security.zsh: the security baseline stage.
 # Sourced by bin/provision; not executed on its own.
 #
-# For now it manages one item, the application firewall (FR-5.2). Turning it
+# It manages one item, the application firewall (FR-5.2). Turning it
 # on needs root, so this stage runs before the first `brew` command, while
 # the sudo ticket from preflight is still valid (ADR-0008).
+# It also reports whether FileVault is on. That is a check, not an item: the
+# stage never turns FileVault on, and a WARN about it never fails the run.
 #
-# at source: defines DOTFILES_SOCKETFILTERFW and the functions; runs nothing.
+# at source: defines DOTFILES_SOCKETFILTERFW, DOTFILES_FDESETUP and the
+#   functions; runs nothing.
 # calls:
 #   mod_security_run
-#   └── _security_firewall
-#       ├── _security_probe_firewall
-#       └── _security_firewall_state
+#   ├── _security_firewall
+#   │   ├── _security_probe_firewall
+#   │   └── _security_firewall_state
+#   └── _security_filevault
+#       ├── _security_probe_filevault
+#       └── _security_filevault_state
 #   passed by name to converge:
 #   ├── _security_fw_check
 #   │   ├── _security_probe_firewall
@@ -22,13 +28,17 @@
 # outside: log_start, log, log_finish, converge.
 # contract: mod_security_run returns 0 when no item failed, 1 otherwise.
 #   Helpers answer through $REPLY.
-# globals: defines and reads DOTFILES_SOCKETFILTERFW. Reads DOTFILES_SUDO.
+# globals: defines and reads DOTFILES_SOCKETFILTERFW and DOTFILES_FDESETUP.
+#   Reads DOTFILES_SUDO.
 
 # The firewall's command-line tool. Tests point this at a stand-in.
 # idiom: ${name:-word} expands to word when name is unset or empty.
 # idiom: typeset -g declares a global, even if this file is sourced from
 # inside a function, as bin/provision does.
 typeset -g DOTFILES_SOCKETFILTERFW=${DOTFILES_SOCKETFILTERFW:-/usr/libexec/ApplicationFirewall/socketfilterfw}
+
+# FileVault's command-line tool. Tests point this at a stand-in too.
+typeset -g DOTFILES_FDESETUP=${DOTFILES_FDESETUP:-/usr/bin/fdesetup}
 
 mod_security_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
@@ -37,6 +47,8 @@ mod_security_run() {
   # idiom: local -i declares an integer.
   local -i failed=0
   _security_firewall || failed=1
+  # Runs even after a firewall FAIL, so one run reports both.
+  _security_filevault
 
   log_finish
   return $failed
@@ -106,14 +118,56 @@ _security_fw_verify() {
   _security_fw_check
 }
 
-# The only place this module runs a command to read state. Tests replace the
-# tool it runs; everything below it takes text and is pure.
+# Logs one line and always returns 0: FileVault off is a warning, and the
+# run goes on. Check mode prints the same line, because this only reads.
+# Turning FileVault on is left to the user. It asks for the account
+# password and produces a recovery key that only the user can decide where
+# to keep.
+_security_filevault() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local where='System Settings → Privacy & Security → FileVault'
+
+  _security_probe_filevault
+  local raw=$REPLY
+  if ! _security_filevault_state "$raw"; then
+    # The quoted output stays on one log line.
+    log WARN FileVault "state not recognized (got '${raw//$'\n'/; }') — check it in $where"
+    return 0
+  fi
+
+  case $REPLY in
+    (on)
+      log OK FileVault 'on — disk encrypted'
+      ;;
+    (off)
+      log WARN FileVault "off — turn it on in $where"
+      ;;
+    (encrypting)
+      log WARN FileVault "on, encryption still in progress — the disk is not fully encrypted until it finishes; progress is in $where"
+      ;;
+    (decrypting)
+      log WARN FileVault "being turned off, decryption in progress — turn it on in $where"
+      ;;
+  esac
+  return 0
+}
+
+# The two probes are the only places this module runs a command to read
+# state. Tests replace the tools they run; everything below them takes text
+# and is pure.
 # Reading the state needs no root: captured on the development Mac as a
 # normal user (issue #28).
 _security_probe_firewall() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   # idiom: || runs when the assignment's command substitution fails.
   REPLY=$($DOTFILES_SOCKETFILTERFW --getglobalstate 2>/dev/null) || REPLY=''
+}
+
+# Reading FileVault's state needs no root either: captured on the
+# development Mac as a normal user.
+_security_probe_filevault() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  REPLY=$($DOTFILES_FDESETUP status 2>/dev/null) || REPLY=''
 }
 
 # _security_firewall_state <socketfilterfw --getglobalstate output>
@@ -139,5 +193,40 @@ _security_firewall_state() {
     (1) REPLY=on ;;
     (2) REPLY=strict ;;
     (*) return 1 ;;
+  esac
+}
+
+# _security_filevault_state <fdesetup status output>
+# Sets REPLY to on, off, encrypting or decrypting. Returns 1, with REPLY
+# empty, for anything else.
+# Only the exact line `FileVault is On.`, alone, counts as on. While the disk
+# encrypts, a progress line follows it, and that disk is not yet fully
+# encrypted. Other states, such as a pending restart, are not recognized, so
+# they are reported as they are and never taken for on.
+_security_filevault_state() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  REPLY=''
+  # idiom: (f) splits on newlines; (@) inside double quotes keeps each line,
+  # empty ones too, as its own element.
+  local -a lines=( "${(@f)1}" )
+
+  # One line: the plain states.
+  if (( $#lines == 1 )); then
+    case $1 in
+      ('FileVault is On.')  REPLY=on ;;
+      ('FileVault is Off.') REPLY=off ;;
+      (*)                   return 1 ;;
+    esac
+    return 0
+  fi
+
+  # Two lines: a state, then a progress line.
+  # idiom: (On|Off) in a pattern matches either word.
+  (( $#lines == 2 )) || return 1
+  [[ $lines[1] == 'FileVault is '(On|Off)'.' ]] || return 1
+  case $lines[2] in
+    ('Encryption in progress: '*) REPLY=encrypting ;;
+    ('Decryption in progress: '*) REPLY=decrypting ;;
+    (*)                           return 1 ;;
   esac
 }
