@@ -1,32 +1,40 @@
 #!/bin/zsh -f
-# modules/inputs.zsh: loads the per-machine values from .env, and asks once
-# for any that are missing.
+# modules/inputs.zsh: loads the per-machine values from .env, asks once
+# for any that are missing, and names the Mac after COMPUTER_NAME.
 # Sourced by bin/provision; not executed on its own.
 #
 # .env is read as text and never run. Its keys, and their order, are the
 # keys of .env.example. The values load into INPUTS, which later stages
 # read; nothing after this stage reads .env. INPUTS is an associative
 # array, which zsh cannot export, so no child process sees the values.
+# The Mac's three names are read without root, and set through sudo -n,
+# which uses the ticket already held and never asks for the password.
 #
-# at source: defines INPUTS, the prompt, validator and answer tables, and
-#   the functions; runs nothing.
+# at source: defines INPUTS, the prompt, validator and answer tables,
+#   DOTFILES_SCUTIL and the functions; runs nothing.
 # calls:
 #   mod_inputs_run
 #   ├── _inputs_read_file
 #   ├── _inputs_parse
 #   ├── _inputs_load
 #   ├── _inputs_is_blank
-#   └── _inputs_ask_missing
+#   ├── _inputs_ask_missing
+#   └── _inputs_names
+#       ├── _inputs_hostname
+#       └── _inputs_name_item
+#           ├── _inputs_probe_name
+#           └── _inputs_name_state
 #   passed by name to converge: _inputs_key_check, _inputs_key_write
-#   (├── _inputs_render), _inputs_key_verify
+#   (├── _inputs_render), _inputs_key_verify, _inputs_name_check,
+#   _inputs_name_apply, _inputs_name_verify
 #   passed by name to ask: _inputs_valid_computer_name
 #   (├── _inputs_hostname), _inputs_valid_email, _inputs_valid_any
 # outside: log_start, log, log_finish, converge, ask, bail.
-# contract: mod_inputs_run returns 0 when every key is set, 1 after a FAIL,
-#   and 2 when a key is missing and nobody can answer. Helpers answer
-#   through $REPLY or $reply.
-# globals: defines INPUTS, _INPUTS_ASK, _INPUTS_VALIDATOR and
-#   _INPUTS_ANSWERS. Reads DOTFILES_DIR and CHECK_MODE.
+# contract: mod_inputs_run returns 0 when every key is set and every name
+#   matches it, 1 after a FAIL, and 2 when a key is missing and nobody can
+#   answer. Helpers answer through $REPLY or $reply.
+# globals: defines INPUTS, _INPUTS_ASK, _INPUTS_VALIDATOR, _INPUTS_ANSWERS
+#   and DOTFILES_SCUTIL. Reads DOTFILES_DIR, CHECK_MODE and DOTFILES_SUDO.
 
 # The per-machine values, by key. Filled by mod_inputs_run.
 typeset -gA INPUTS=()
@@ -48,6 +56,10 @@ typeset -gA _INPUTS_VALIDATOR=(
 
 # Answers typed in this run, by key. Filled by _inputs_ask_missing.
 typeset -gA _INPUTS_ANSWERS=()
+
+# The tool that reads and sets the Mac's names. Tests point this at a
+# stand-in.
+typeset -g DOTFILES_SCUTIL=${DOTFILES_SCUTIL:-/usr/sbin/scutil}
 
 mod_inputs_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
@@ -144,6 +156,10 @@ mod_inputs_run() {
     _inputs_read_file $env_file
     _inputs_parse "$REPLY" && _inputs_load quiet $keys
   fi
+
+  # Name the Mac.
+  # Runs even after a FAIL above: the names need only COMPUTER_NAME.
+  _inputs_names || failed=1
 
   log_finish
   return $failed
@@ -301,6 +317,123 @@ _inputs_read_file() {
   REPLY=${mapfile[$1]}
 }
 
+# _inputs_names
+# Converges the computer name, the local hostname and the hostname to
+# COMPUTER_NAME. Returns 0, or 1 after a FAIL.
+_inputs_names() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local subject
+
+  # Without a name there is nothing to compare.
+  # In check mode the key may simply be missing. In a normal run this
+  # follows a FAIL for the key, which already names the problem.
+  if (( ! $+INPUTS[COMPUTER_NAME] )) || _inputs_is_blank "$INPUTS[COMPUTER_NAME]"; then
+    for subject in 'Computer name' 'Local hostname' 'Hostname'; do
+      log NOTE "$subject" 'checked once COMPUTER_NAME is set in .env'
+    done
+    return 0
+  fi
+
+  # Converge each name.
+  # The computer name is used as written; both hostnames take the derived
+  # form.
+  local name=$INPUTS[COMPUTER_NAME]
+  _inputs_hostname "$name"
+  local host=$REPLY
+  local -i failed=0
+  _inputs_name_item 'Computer name'  ComputerName  "$name" || failed=1
+  _inputs_name_item 'Local hostname' LocalHostName "$host" || failed=1
+  _inputs_name_item 'Hostname'       HostName      "$host" || failed=1
+  return $failed
+}
+
+# _inputs_name_item <subject> <scutil key> <desired name>
+# Returns 0, or 1 after a FAIL.
+# converge has no "cannot tell" outcome: a check that cannot read the name
+# would become DIFF, or an apply on a state nobody understood. So the name
+# is read once here first, and output nobody recognizes is one FAIL that
+# quotes it.
+_inputs_name_item() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local subject=$1 key=$2 desired=$3
+
+  # Refuse output the parser does not know.
+  local -i rc
+  _inputs_probe_name $key
+  rc=$?
+  local raw=$REPLY
+  _inputs_name_state $rc "$raw" $key
+  if (( $? == 2 )); then
+    # idiom: ${var//pattern/repl} replaces every match; $'\n' is a newline.
+    # The quoted output stays on one log line.
+    log FAIL "$subject" "could not read the name (got '${raw//$'\n'/; }') — run $DOTFILES_SCUTIL --get $key and check what it prints"
+    return 1
+  fi
+
+  converge "$subject" "set to '$desired'" \
+    "re-run; if it fails again, shorten or simplify COMPUTER_NAME in .env" \
+    _inputs_name_check _inputs_name_apply _inputs_name_verify $key "$desired"
+}
+
+# _inputs_probe_name <scutil key>
+# Sets REPLY to what scutil printed and returns its exit status. The only
+# place this module reads a name. Reading needs no root: captured on the
+# development Mac as a normal user.
+# A name that is not set is reported on stderr, so both streams are kept.
+_inputs_probe_name() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  # idiom: a plain assignment from $(...) has the exit status of the
+  # command inside, which becomes this function's status.
+  REPLY=$($DOTFILES_SCUTIL --get $1 2>&1)
+}
+
+# The three converge steps for one name. Each runs in a subshell and prints
+# one phrase. Arguments: <scutil key> <desired name>.
+
+_inputs_name_check() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local key=$1 desired=$2
+  local -i rc
+  _inputs_probe_name $key
+  rc=$?
+  local raw=$REPLY
+  _inputs_name_state $rc "$raw" $key
+  case $? in
+    (0)
+      print -r -- "set to '$REPLY'"
+      # Quoted, so the name is compared as text, not as a pattern.
+      [[ $REPLY == "$desired" ]]
+      ;;
+    (1)
+      print -r -- 'not set'
+      return 1
+      ;;
+    (*)
+      print -r -- "unreadable ('$raw')"
+      return 1
+      ;;
+  esac
+}
+
+# -n makes sudo fail instead of prompting, so this uses the ticket already
+# held or fails with sudo's own message. It never asks for the password.
+_inputs_name_apply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local key=$1 desired=$2 out
+  # `local out=$(...)` would have local's status, which is why out is
+  # declared on the line above.
+  if ! out=$($DOTFILES_SUDO -n $DOTFILES_SCUTIL --set $key "$desired" 2>&1); then
+    print -r -- $out
+    return 1
+  fi
+  print -r -- "set to '$desired'"
+}
+
+_inputs_name_verify() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  _inputs_name_check "$@"
+}
+
 # Everything below takes text and is pure.
 
 # _inputs_parse <text>
@@ -416,6 +549,28 @@ _inputs_hostname() {
   # idiom: ${x##-##} removes the longest run of hyphens at the start, and
   # ${x%%-##} the longest at the end.
   REPLY=${${name##-##}%%-##}
+}
+
+# _inputs_name_state <exit status> <output> <scutil key>
+# Reads what scutil --get printed. Status 0 with REPLY set to the name, for
+# a name that is set. Status 1 with REPLY empty, for a name that is not
+# set. Status 2 with REPLY empty, for anything else.
+# A name is one non-empty line after exit 0. A name that is not set is
+# exit 1 and exactly "<key>: not set".
+_inputs_name_state() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  REPLY=''
+  local -i rc=$1
+  local text=$2 key=$3
+  if (( rc == 0 )) && [[ -n $text && $text != *$'\n'* ]]; then
+    REPLY=$text
+    return 0
+  fi
+  # Quoted, so the line is compared as text, not as a pattern.
+  if (( rc == 1 )) && [[ $text == "$key: not set" ]]; then
+    return 1
+  fi
+  return 2
 }
 
 # Validators. Each takes one value. To refuse it, a validator sets REPLY to

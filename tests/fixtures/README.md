@@ -21,3 +21,6 @@ Each file holds exactly what the command printed on stdout, nothing else.
 | `fdesetup/status-encrypting.txt` | same | Constructed: on, with a progress line. The progress wording is a guess; if Apple words it differently, the parser rejects it and the run warns |
 | `fdesetup/status-decrypting.txt` | same | Constructed: off, with a progress line. The wording is a guess, as above |
 | `fdesetup/status-unrecognized.txt` | same | Constructed: a restart-pending state the parser does not know, so it is never taken for on |
+| `scutil/get-ComputerName-captured-26.6.2.txt` | `/usr/sbin/scutil --get ComputerName`, run without root; exit 0 | Captured on the development Mac, macOS 26.6.2, with the owner's name replaced by Bacon. The apostrophe is the captured curly one, U+2019 |
+| `scutil/get-LocalHostName-captured-26.6.2.txt` | `/usr/sbin/scutil --get LocalHostName`, run without root; exit 0 | Captured on the development Mac, macOS 26.6.2, with the owner's name replaced by Bacon |
+| `scutil/get-HostName-not-set-captured-26.6.2.txt` | `/usr/sbin/scutil --get HostName`, run without root; exit 1 | Captured on the development Mac, macOS 26.6.2, hostname not set. The only fixture that is not stdout: stdout was empty, and this line came on stderr. The module reads both streams together |
