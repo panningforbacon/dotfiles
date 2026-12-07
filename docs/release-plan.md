@@ -90,7 +90,7 @@ Candidate stories:
 
 Candidate stories:
 - Linking engine per ADR-0007 (FR-8.2, FR-8.3).
-- `.zshrc` and `.zprofile` with their required blocks, including `brew shellenv` in `.zprofile` (FR-8.1, FR-6.3, CR-14)
+- `.zshrc` and `.zprofile` with their required blocks, including `brew shellenv` in `.zprofile` (FR-8.1, FR-6.3, CR-14).
 - A new shell resolves `node` and `python3` to the mise defaults, and `uv` reads the linked config (FR-7.3, FR-7.4; sprint 5, D1).
 - Header-only files for antidote, starship, Ghostty and Neovim (FR-8.5, CR-14).
 
