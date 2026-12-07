@@ -65,10 +65,14 @@
 - Adding a per-machine key means adding it to `.env.example`. A key that needs more than a non-empty check also needs a validator function in the `inputs` module.
 - A run without a terminal and with a key missing stops with one `ACTION` line naming the missing keys and the file to edit, and the stage returns 2.
 - The parser, the writer, the hostname derivation and the validators take text and return text, so they are fixture-tested without a terminal (ADR-0004). The prompt itself is tested in a pseudo-terminal.
-- Malformed lines other than unknown keys, such as a line with no `=`, are handled by the `inputs` story and covered by its fixtures.
+- A malformed line, such as one with no `=` or shell syntax like `export KEY=value`, and a key set twice, each print one `FAIL` naming the line, and the stage returns 1 without asking or writing.
+- A value already in `.env` that its validator refuses prints one `FAIL` naming the key, and the stage returns 1. The program never overwrites a value the user wrote.
+- A value of only spaces and tabs counts as empty.
+- The temporary file is `.env.tmp` in the repo root. `.gitignore` lists it, so an interrupted write never shows in `git status`.
 
 ## Changelog
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-06 | Accepted (sprint 3, issue 1; decisions D1 and D4). |
+| 1.1 | 2026-12-07 | Consequences: malformed lines, repeated keys, invalid values already in `.env`, blank values, and the temporary file's name (issue 37). |

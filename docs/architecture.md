@@ -67,7 +67,7 @@ dotfiles/
 │   └── spikes/                # one findings file per spike
 ├── .env.example               # documents every per-machine key (FR-3.1)
 ├── .shellspec                 # ShellSpec options; forces /bin/zsh -f (ADR-0004)
-├── .gitignore                 # includes .env
+├── .gitignore                 # includes .env and .env.tmp
 ├── LICENSE
 └── README.md
 ```
@@ -459,3 +459,4 @@ Example of a function body:
 | 1.4 | 2026-10-04 | §12 added: code comment standard (four comment kinds, header notes with call tree, idiom exclusions). |
 | 1.5 | 2026-12-06 | Requirements now PRD v1.5. §2: v1.5 change-request file. §4: root stages run before the first non-fast-path `brew` command; Homebrew's prompt makes six expected stops (CR-20, spike S-2). §7: `log_start <module>`, no item count (CR-22). §9: the ticket lasts until Homebrew resets it. §11: DEC-37 added; DEC-9 superseded. |
 | 1.6 | 2026-12-06 | Requirements now PRD v1.6. §2: v1.6 change-request file; `lib/prompt.zsh` also takes typed answers. §5: `INPUTS` is the shared state from `inputs`, in place of "the `.env` values". §6: `ask` joins the manual-stop helpers. §10: ADR-0010 added (sprint 3, issue 1). |
+| 1.7 | 2026-12-07 | §2: `.gitignore` also lists `.env.tmp` (issue 37). |
