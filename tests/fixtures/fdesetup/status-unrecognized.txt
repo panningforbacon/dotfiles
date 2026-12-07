@@ -1,0 +1,1 @@
+FileVault is On, but needs to be restarted to finish.

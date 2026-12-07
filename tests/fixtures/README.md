@@ -16,3 +16,8 @@ Each file holds exactly what the command printed on stdout, nothing else.
 | `socketfilterfw/getglobalstate-on.txt` | same | Constructed: the captured off line with the on state |
 | `socketfilterfw/getglobalstate-block-all.txt` | same | Constructed: block all incoming, State = 2. The wording is a guess; the parser trusts only the state number |
 | `socketfilterfw/getglobalstate-unrecognized.txt` | same | Constructed: a line without a state number |
+| `fdesetup/status-on-captured-26.6.2.txt` | `/usr/bin/fdesetup status`, run without root | Captured on the development Mac, macOS 26.6.2, FileVault on |
+| `fdesetup/status-off.txt` | same | Constructed: the captured line with Off |
+| `fdesetup/status-encrypting.txt` | same | Constructed: on, with a progress line. The progress wording is a guess; if Apple words it differently, the parser rejects it and the run warns |
+| `fdesetup/status-decrypting.txt` | same | Constructed: off, with a progress line. The wording is a guess, as above |
+| `fdesetup/status-unrecognized.txt` | same | Constructed: a restart-pending state the parser does not know, so it is never taken for on |
