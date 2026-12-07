@@ -139,6 +139,142 @@ verify a b|c"
     End
   End
 
+  Describe 'passthrough (CR-10, FR-15.4)'
+    # The apply stand-in prints like brew bundle does: progress on stdout,
+    # warnings on stderr. ShellSpec captures converge's streams, so this
+    # output is what would have reached the terminal.
+    noisy_apply() {
+      print -r -- "apply ${(j:|:)@}" >> $CALLS
+      print -r -- '==> Downloading ripgrep'
+      print -r -- '==> Installing ripgrep'
+      print -u2 -r -- 'Warning: ripgrep is already installed'
+      return $APPLY_RC
+    }
+    pt_item() {
+      converge --passthrough 'Screenshots folder' present 'move the file aside, then re-run' \
+        stub_check noisy_apply stub_verify /tmp/shots
+    }
+    PT_FAIL='Screenshots folder: noisy_apply exited 7, see its output above — move the file aside, then re-run'
+
+    It 'CHANGED: apply output passes through as written, then one fixed line after the read-back'
+      When call pt_item
+      The status should be success
+      The line 1 of stdout should equal '==> Downloading ripgrep'
+      The line 2 of stdout should equal '==> Installing ripgrep'
+      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]        Screenshots folder: applied — verified'
+      The lines of stdout should equal 3
+      The stderr should equal 'Warning: ripgrep is already installed'
+      The contents of file "$CALLS" should equal "check /tmp/shots
+apply /tmp/shots
+verify /tmp/shots"
+      The value "$(counts)" should equal 'ok=0 changed=1 would_change=0 failed=0'
+    End
+
+    It 'OK: already in the desired state, apply never called (FR-14.1)'
+      CHECK_SAYS=present; CHECK_RC=0
+      When call pt_item
+      The status should be success
+      The stdout should equal '10:41:02  OK       [dotfiles]        Screenshots folder: already present — skipping'
+      The stderr should equal ''
+      The contents of file "$CALLS" should equal 'check /tmp/shots'
+    End
+
+    It 'DIFF: check mode never runs apply; check output is still joined (FR-16.1)'
+      CHECK_MODE=1; CHECK_SAYS=$'missing\nparent exists'
+      When call pt_item
+      The status should be success
+      The stdout should equal '10:41:02  DIFF     [dotfiles]        Screenshots folder: missing; parent exists — would change'
+      The stderr should equal ''
+      The contents of file "$CALLS" should equal 'check /tmp/shots'
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=1 failed=0'
+    End
+
+    It 'FAIL on apply: names the exit code and points at the output above; verify never called (FR-15.1)'
+      APPLY_RC=7
+      When call pt_item
+      The status should be failure
+      The stdout should equal $'==> Downloading ripgrep\n==> Installing ripgrep'
+      The line 1 of stderr should equal 'Warning: ripgrep is already installed'
+      The line 2 of stderr should equal "10:41:02  FAIL     [dotfiles]        $PT_FAIL"
+      The contents of file "$CALLS" should equal "check /tmp/shots
+apply /tmp/shots"
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
+    End
+
+    It 'FAIL on apply with no output: the same line'
+      silent_apply() { return 7 }
+      silent_item() {
+        converge --passthrough 'Screenshots folder' present 'move the file aside, then re-run' \
+          stub_check silent_apply stub_verify /tmp/shots
+      }
+      When call silent_item
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: silent_apply exited 7, see its output above — move the file aside, then re-run'
+    End
+
+    It 'FAIL on verify: expected and found values, joined; never CHANGED (FR-15.1)'
+      VERIFY_SAYS=$'file\nnot a folder'; VERIFY_RC=1
+      When call pt_item
+      The status should be failure
+      The stdout should equal $'==> Downloading ripgrep\n==> Installing ripgrep'
+      The line 2 of stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: expected present, found file; not a folder — move the file aside, then re-run'
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
+    End
+
+    It 'passes every extra argument, unsplit, to all three functions'
+      pt_multi_arg_item() { converge --passthrough s d r stub_check stub_apply stub_verify 'a b' c }
+      When call pt_multi_arg_item
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        s: applied — verified'
+      The contents of file "$CALLS" should equal "check a b|c
+apply a b|c
+verify a b|c"
+    End
+
+    # pty_converge <option>...
+    # Runs one converge item in a new zsh inside a pseudo-terminal, so its
+    # stdin, stdout and stderr really are a terminal. The apply reports which
+    # of the three it found to be a terminal. Prints the item's lines.
+    pty_converge() {
+      emulate -L zsh
+      zmodload zsh/zpty zsh/zselect
+      local root=$SHELLSPEC_PROJECT_ROOT out='' chunk
+      local -i i
+      local inner="source ${(q)root}/lib/log.zsh; source ${(q)root}/lib/converge.zsh
+_log_now() { REPLY=10:41:02 }; LOG_MODULE=dotfiles
+ck() { print -r -- missing; return 1 }
+vf() { print -r -- present }
+ap() {
+  local t0=no t1=no t2=no
+  [[ -t 0 ]] && t0=yes; [[ -t 1 ]] && t1=yes; [[ -t 2 ]] && t2=yes
+  print -r -- \"stdin=\$t0 stdout=\$t1 stderr=\$t2\"
+}
+converge $* probe present 'fix it' ck ap vf; print -r -- rc=\$?"
+      zpty convpty "NO_COLOR=1 /bin/zsh -f -c ${(qq)inner}"
+      # Read until the rc line appears, at most 10 s.
+      for (( i = 0; i < 100; i++ )); do
+        while zpty -r -t convpty chunk; do out+=$chunk; done
+        [[ $out == *rc=<->* ]] && break
+        zselect -t 10
+      done
+      zpty -d convpty
+      print -rl -- ${(f)out//$'\r'/}
+    }
+
+    It 'at a terminal: apply gets the terminal on all three streams, uncaptured'
+      When call pty_converge --passthrough
+      The line 1 of stdout should equal 'stdin=yes stdout=yes stderr=yes'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        probe: applied — verified'
+      The line 3 of stdout should equal 'rc=0'
+    End
+
+    It 'at a terminal, without the option: apply output is still captured into the line'
+      When call pty_converge
+      The line 1 of stdout should equal '10:41:02  CHANGED  [dotfiles]        probe: stdin=yes stdout=no stderr=no — verified'
+      The line 2 of stdout should equal 'rc=0'
+    End
+  End
+
   Describe 'misuse'
     It 'turns a wrong argument count into a FAIL'
       short_call() { converge s d r stub_check stub_apply }
@@ -155,6 +291,42 @@ verify a b|c"
       The status should be failure
       The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: 'stub_aply' is not a function, for 's' — call converge subject desired remedy check_fn apply_fn verify_fn [args...]"
       The contents of file "$CALLS" should equal ''
+    End
+
+    USAGE_OPTION='call converge [--passthrough] subject desired remedy check_fn apply_fn verify_fn [args...]'
+
+    It 'turns an unknown option into a FAIL before anything runs, even in check mode'
+      CHECK_MODE=1
+      unknown_option_call() { converge --passthru s d r stub_check stub_apply stub_verify }
+      When call unknown_option_call
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: unknown option '--passthru' — $USAGE_OPTION"
+      The contents of file "$CALLS" should equal ''
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
+    End
+
+    It 'turns --passthrough after the first argument into a FAIL before anything runs'
+      late_option_call() { converge s --passthrough r stub_check stub_apply stub_verify }
+      When call late_option_call
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--passthrough' must come first, for 's' — $USAGE_OPTION"
+      The contents of file "$CALLS" should equal ''
+    End
+
+    It 'passes --passthrough among [args...] to the functions as data'
+      data_call() { converge s d r stub_check stub_apply stub_verify --passthrough }
+      When call data_call
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: created — verified'
+      The line 2 of contents of file "$CALLS" should equal 'apply --passthrough'
+    End
+
+    It 'names the option form when a call with --passthrough is short'
+      short_option_call() { converge --passthrough s d r stub_check stub_apply }
+      When call short_option_call
+      The status should be failure
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: expected at least 6 arguments, got 5 — $USAGE_OPTION"
     End
   End
 End
