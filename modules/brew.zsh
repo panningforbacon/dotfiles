@@ -2,8 +2,10 @@
 # modules/brew.zsh: the packages and apps stage.
 # Sourced by bin/provision; not executed on its own.
 #
-# For now it manages one item, Homebrew itself: installed when missing, then
-# put on PATH for the rest of this run. Nothing in the home folder is written.
+# It manages two items. Homebrew itself is installed when missing, then put
+# on PATH for the rest of this run. The Brewfile is one item: brew bundle
+# installs and upgrades everything in it and removes nothing else. Nothing
+# in the home folder is written.
 # Reading the version and printing the shell setup are the two brew commands
 # that leave the sudo ticket alone. The installer ends by running brew, which
 # resets the ticket, so every stage that needs root runs before this one.
@@ -13,18 +15,18 @@
 # calls:
 #   mod_brew_run
 #   ├── _brew_color
-#   ├── _brew_homebrew
-#   │   ├── _brew_probe
-#   │   └── _brew_version_state
-#   └── _brew_shellenv
-#   passed by name to converge: _brew_hb_check (├── _brew_probe,
-#   _brew_version_state), _brew_hb_apply, _brew_hb_verify
+#   ├── _brew_homebrew (_brew_probe, _brew_version_state)
+#   ├── _brew_shellenv
+#   └── _brew_brewfile (_brew_bundle_probe, _brew_bundle_state)
+#   passed by name to converge: _brew_hb_check, _brew_hb_apply,
+#   _brew_hb_verify, _brew_bf_check, _brew_bf_apply, _brew_bf_verify
 # outside: log_start, log, log_finish, log_color_on, converge.
 # contract: mod_brew_run returns 0 when no item failed, 1 otherwise.
-#   Helpers answer through $REPLY.
+#   Helpers answer through $REPLY, or $reply for a list.
 # globals: defines and reads DOTFILES_BREW_PREFIX and
-#   DOTFILES_BREW_INSTALL_URL. Exports HOMEBREW_NO_COLOR when color is off,
-#   and PATH and the HOMEBREW_ variables that brew shellenv sets.
+#   DOTFILES_BREW_INSTALL_URL; reads DOTFILES_DIR and CHECK_MODE. Exports
+#   HOMEBREW_NO_COLOR when color is off, and PATH and the HOMEBREW_
+#   variables that brew shellenv sets.
 
 # Where Homebrew lives on Apple Silicon. Tests point this at a stand-in.
 typeset -g DOTFILES_BREW_PREFIX=${DOTFILES_BREW_PREFIX:-/opt/homebrew}
@@ -54,8 +56,18 @@ mod_brew_run() {
     return 1
   fi
 
+  # Converge the Brewfile.
+  # Only check mode gets here without Homebrew, and then nothing can read
+  # the Brewfile.
+  local -i failed=0
+  if [[ -x $DOTFILES_BREW_PREFIX/bin/brew ]]; then
+    _brew_brewfile || failed=1
+  else
+    log NOTE Brewfile 'checked once Homebrew is installed'
+  fi
+
   log_finish
-  return 0
+  return $failed
 }
 
 # --- private -----------------------------------------------------------------
@@ -195,6 +207,116 @@ _brew_shellenv() {
   return 1
 }
 
+# Returns 0, or 1 after a FAIL.
+_brew_brewfile() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local brew=$DOTFILES_BREW_PREFIX/bin/brew file=$DOTFILES_DIR/Brewfile
+
+  # Refuse output the parser does not know.
+  # brew bundle check exits 1 for a Brewfile that is not satisfied, and
+  # also for one that is missing or broken. converge would take a broken
+  # one for unsatisfied, and print DIFF in check mode. So the state is read
+  # once here first, and output nobody recognizes is one FAIL that quotes
+  # it.
+  local -i rc
+  _brew_bundle_probe
+  rc=$?
+  local raw=$REPLY
+  _brew_bundle_state $rc "$raw"
+  if (( $? == 2 )); then
+    log FAIL Brewfile "brew bundle check did not answer as expected (got '${raw//$'\n'/; }') — run $brew bundle check --verbose --file $file, fix what it reports, then re-run"
+    return 1
+  fi
+
+  # An app installed by hand blocks its cask, and Homebrew names the app.
+  converge --passthrough Brewfile satisfied \
+    'if Homebrew says an app is already installed, remove that app, then re-run; otherwise fix what Homebrew reports above, then re-run' \
+    _brew_bf_check _brew_bf_apply _brew_bf_verify
+}
+
+# Sets REPLY to what brew bundle check printed, both streams, and returns
+# its exit status. The only place this module reads the Brewfile's state.
+# --verbose lists every entry that is not satisfied, instead of stopping at
+# the first.
+_brew_bundle_probe() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  # idiom: $(...) runs its commands in a subshell, so what _brew_bundle_env
+  # changes ends with it. The status is that of the last command inside.
+  REPLY=$(
+    _brew_bundle_env
+    $DOTFILES_BREW_PREFIX/bin/brew bundle check --verbose \
+      --file $DOTFILES_DIR/Brewfile 2>&1
+  )
+}
+
+# Prepares the environment for one brew bundle command. Call it only in a
+# subshell: it changes the environment of the shell that calls it.
+# Three Homebrew Bundle settings in the user's environment would change what
+# the run does. Two make brew bundle remove everything the Brewfile does not
+# list, and one stops it from upgrading.
+# brew bundle updates Homebrew and its package data before it runs, at most
+# once a day. A normal run lets it, so the check sees new releases. Check
+# mode stops it, because updating Homebrew is a change.
+_brew_bundle_env() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  unset HOMEBREW_BUNDLE_INSTALL_CLEANUP HOMEBREW_BUNDLE_FORCE_INSTALL_CLEANUP \
+    HOMEBREW_BUNDLE_NO_UPGRADE
+  # idiom: ${CHECK_MODE:-} is empty when CHECK_MODE is unset, so the test
+  # also works under NO_UNSET.
+  # Anything but unset, empty or 0 means check mode, the rule converge uses.
+  if [[ -n ${CHECK_MODE:-} && $CHECK_MODE != 0 ]]; then
+    export HOMEBREW_NO_AUTO_UPDATE=1
+  fi
+}
+
+# The three converge steps for the Brewfile. Each runs in a subshell and
+# prints one phrase.
+
+_brew_bf_check() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local -i rc
+  _brew_bundle_probe
+  rc=$?
+  local raw=$REPLY
+  _brew_bundle_state $rc "$raw"
+  # idiom: a case pattern may be written (pattern), with the opening
+  # parenthesis as well as the closing one.
+  case $? in
+    (0)
+      print -r -- satisfied
+      ;;
+    (1)
+      _brew_bundle_phrase $reply
+      print -r -- $REPLY
+      return 1
+      ;;
+    (*)
+      print -r -- "unreadable ('$raw')"
+      return 1
+      ;;
+  esac
+}
+
+# Installs what is missing and upgrades what is outdated. Never cleanup,
+# which would remove what the Brewfile does not list.
+# A cask whose installer needs root makes Homebrew ask for the password
+# itself. The terminal is this command's input, so the prompt reaches the
+# user.
+_brew_bf_apply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  # idiom: ( ... ) runs its commands in a subshell, so what
+  # _brew_bundle_env changes ends with it.
+  (
+    _brew_bundle_env
+    $DOTFILES_BREW_PREFIX/bin/brew bundle install --file $DOTFILES_DIR/Brewfile
+  )
+}
+
+_brew_bf_verify() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  _brew_bf_check
+}
+
 # Everything below takes text and is pure.
 
 # _brew_version_state <exit status> <brew --version output>
@@ -215,4 +337,69 @@ _brew_version_state() {
   [[ $first == 'Homebrew '?* ]] || return 1
   # idiom: ${var#pattern} removes the shortest matching prefix.
   REPLY=${first#Homebrew }
+}
+
+# _brew_bundle_state <exit status> <brew bundle check --verbose output>
+# Returns 0 when the Brewfile is satisfied. Returns 1 when it is not, with
+# reply set to the entries Homebrew lists, in its order. Returns 2, with
+# reply empty, for anything else: a guess here would decide whether brew
+# bundle runs.
+# Homebrew prints the same line for a missing entry and an outdated one, so
+# the two are not told apart. Lines before the verdict, such as the report
+# of an update Homebrew just made, are not read.
+_brew_bundle_state() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL EXTENDED_GLOB
+  reply=()
+  # idiom: "${(@f)var}" splits the value into lines; @ inside double quotes
+  # keeps empty lines as elements.
+  local -a lines=( "${(@f)2}" )
+  local line
+  local satisfied="The Brewfile's dependencies are satisfied."
+  local unsatisfied="brew bundle can't satisfy your Brewfile's dependencies."
+  local -i verdict
+
+  # Satisfied.
+  # idiom: ${array[(Ie)value]} is the index of the last element exactly
+  # equal to value, or 0 when there is none.
+  if (( $1 == 0 )); then
+    verdict=${lines[(Ie)$satisfied]}
+    (( verdict )) && return 0
+    return 2
+  fi
+
+  # Not satisfied.
+  # Each entry is one line starting with an arrow. The name is taken from
+  # the usual wording; any other wording is kept whole.
+  (( $1 == 1 )) || return 2
+  verdict=${lines[(Ie)$unsatisfied]}
+  (( verdict )) || return 2
+  # idiom: local match keeps the backreference arrays out of the caller.
+  local -a match mbegin mend
+  # idiom: $lines[verdict+1,-1] is a slice: from the element after the
+  # verdict to the last.
+  for line in $lines[verdict+1,-1]; do
+    [[ $line == '→ '* ]] || continue
+    # idiom: (#b) turns on backreferences: the text matched by each pair of
+    # unquoted parentheses lands in $match. Quoted text is literal.
+    if [[ $line == (#b)'→ '(Formula|Cask|Tap)' '(*)' needs to be installed or updated.' ]]; then
+      reply+=( $match[2] )
+    else
+      reply+=( ${line#'→ '} )
+    fi
+  done
+  (( $#reply )) && return 1
+  return 2
+}
+
+# _brew_bundle_phrase <entry>...
+# Sets REPLY to the observed state for the entries brew bundle check
+# listed: how many, then the first five by name.
+_brew_bundle_phrase() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local names
+  # idiom: ${(j:, :)array} joins the elements with a comma and a space.
+  # ${@[1,5]} is the first five arguments.
+  names=${(j:, :)${@[1,5]}}
+  (( $# > 5 )) && names+=" and $(( $# - 5 )) more"
+  REPLY="$# to install or update ($names)"
 }

@@ -1,0 +1,21 @@
+brew bundle can't satisfy your Brewfile's dependencies.
+→ Cask ghostty needs to be installed or updated.
+→ Cask visual-studio-code needs to be installed or updated.
+→ Cask docker-desktop needs to be installed or updated.
+→ Cask google-chrome needs to be installed or updated.
+→ Cask duckduckgo needs to be installed or updated.
+→ Cask spotify needs to be installed or updated.
+→ Cask microsoft-office needs to be installed or updated.
+→ Cask bitwarden needs to be installed or updated.
+→ Cask notion needs to be installed or updated.
+→ Cask rectangle needs to be installed or updated.
+→ Cask bartender needs to be installed or updated.
+→ Formula git needs to be installed or updated.
+→ Formula uv needs to be installed or updated.
+→ Formula zsh needs to be installed or updated.
+→ Formula starship needs to be installed or updated.
+→ Formula antidote needs to be installed or updated.
+→ Formula zoxide needs to be installed or updated.
+→ Formula neovim needs to be installed or updated.
+→ Formula mise needs to be installed or updated.
+Satisfy missing dependencies with `brew bundle install`.
