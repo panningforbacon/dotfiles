@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Requirements** | `docs/prd.md` v1.5 (change requests CR-1 to CR-23 merged; CR-3 withdrawn) |
+| **Requirements** | `docs/prd.md` v1.6 (change requests CR-1 to CR-26 merged; CR-3 withdrawn) |
 | **Decisions** | Reasoning for every choice below is in `docs/adr/`. Index in §10. |
 
 ## 1. Overview
@@ -27,7 +27,7 @@ dotfiles/
 │   ├── log.zsh                # the only code that prints (ADR-0009)
 │   ├── converge.zsh           # check → apply → verify (§6)
 │   ├── sudo.zsh               # admin ticket keep-alive (ADR-0008)
-│   └── prompt.zsh             # manual stops: wait-for-Enter and bail-out
+│   └── prompt.zsh             # manual stops: typed answers, wait-for-Enter and bail-out (ADR-0010)
 ├── modules/                   # policy; one file per stage (§4)
 │   ├── preflight.zsh
 │   ├── inputs.zsh
@@ -58,6 +58,7 @@ dotfiles/
 │   ├── prd.md
 │   ├── prd-v1.4-change-requests.md
 │   ├── prd-v1.5-change-requests.md
+│   ├── prd-v1.6-change-requests.md
 │   ├── architecture.md
 │   ├── release-plan.md
 │   ├── working-agreements.md
@@ -146,7 +147,7 @@ The first line is replaced by the second in `--check` mode (FR-16.1). The third 
 
 - Each module is `modules/<name>.zsh` and defines one public function, `mod_<name>_run`, which returns 0 (completed), 1 (failed) or 2 (bail-out).
 - Modules **never print directly**; every line goes through `lib/log.zsh`.
-- Modules **never call each other**. They share state only through variables set by earlier stages: `DOTFILES_DIR`, `CHECK_MODE`, `UPGRADE_MODE`, and the `.env` values loaded by `inputs`.
+- Modules **never call each other**. They share state only through variables set by earlier stages: `DOTFILES_DIR`, `CHECK_MODE`, `UPGRADE_MODE`, and `INPUTS`, the associative array of per-machine values that `inputs` loads from `.env`. `INPUTS` is never exported, and no later stage reads `.env` itself (ADR-0010).
 - Every system change happens inside an **apply** function passed to `converge` (§6). This is what makes `--check` safe by construction.
 - Modules read their data files directly. They do not interpret each other's data.
 
@@ -192,7 +193,7 @@ Three documented exceptions keep the same contract but change the output:
 
 - **Homebrew** (CR-10, ADR-0005): the whole Brewfile is one item. Check is `brew bundle check`; apply is `brew bundle`, whose output passes through unmodified; verify is `brew bundle check` again. Because Homebrew upgrades by default (CR-11), check fails whenever anything is outdated.
 - **macOS settings** (§8.5 compact form, ADR-0006): one dot-padded line per intent, with current and desired values. The `defaults` module formats that message; the status is still `OK`, `CHANGED`, `DIFF` or `FAIL`.
-- **Manual stops**: `lib/prompt.zsh` offers `wait_for_user <message>` (print `ACTION`, wait for Enter) and `bail <message>` (print `ACTION`, return 2). In `--check` mode, stops are reported as `DIFF` and never wait.
+- **Manual stops**: `lib/prompt.zsh` offers `ask <subject> <message> <validator>` (print `ACTION`, read one typed line into `$REPLY`, and ask again after a `WARN` when the answer is empty or the validator refuses it; return 2 without reading when stdin is not a terminal; ADR-0010), `wait_for_user <message>` (print `ACTION`, wait for Enter) and `bail <message>` (print `ACTION`, return 2). In `--check` mode, stops are reported as `DIFF` and never wait.
 
 **Preflight refusals** (FR-2.1, FR-2.2) are outside this contract: they are not managed items, because there is nothing to apply, and not manual stops, because the run cannot continue. The `preflight` module calls `log` directly: `OK` or `WARN` when a check passes, `FAIL` plus return 2 when it refuses, in `--check` mode too. A refusal never becomes `ACTION` or `DIFF`.
 
@@ -258,6 +259,7 @@ Preflight asks for the admin password once (`sudo -v`). A background loop refres
 | 0007 | Dotfile linking mechanism | Accepted |
 | 0008 | Admin privileges for the whole run | Accepted |
 | 0009 | Logging library structure | Accepted |
+| 0010 | Per-machine inputs: the `.env` format and the prompt | Accepted |
 
 ## 11. Charter decision log
 
@@ -456,3 +458,4 @@ Example of a function body:
 | 1.3 | 2026-10-03 | §3: loader steps updated for check mode without a checkout, the Command Line Tools completion check, and the occupied-directory `FAIL` (sprint 1, issue 8; ADR-0003 v0.3). |
 | 1.4 | 2026-10-04 | §12 added: code comment standard (four comment kinds, header notes with call tree, idiom exclusions). |
 | 1.5 | 2026-12-06 | Requirements now PRD v1.5. §2: v1.5 change-request file. §4: root stages run before the first non-fast-path `brew` command; Homebrew's prompt makes six expected stops (CR-20, spike S-2). §7: `log_start <module>`, no item count (CR-22). §9: the ticket lasts until Homebrew resets it. §11: DEC-37 added; DEC-9 superseded. |
+| 1.6 | 2026-12-06 | Requirements now PRD v1.6. §2: v1.6 change-request file; `lib/prompt.zsh` also takes typed answers. §5: `INPUTS` is the shared state from `inputs`, in place of "the `.env` values". §6: `ask` joins the manual-stop helpers. §10: ADR-0010 added (sprint 3, issue 1). |

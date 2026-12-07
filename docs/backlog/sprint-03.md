@@ -27,7 +27,7 @@
 
 ## Issues
 
-### Issue 1: ADR-0010 and PRD v1.6 for per-machine inputs
+### Issue 35: ADR-0010 and PRD v1.6 for per-machine inputs
 - **Labels:** type/chore, epic/release
 - **Milestone:** Sprint 3 — Per-machine identity
 
@@ -52,7 +52,7 @@
 - [ ] No document says the program supplies a default for `GIT_AUTHOR_EMAIL`.
 - [ ] `scripts/check` passes.
 
-### Issue 2: Prompt library — ask for a value at a manual stop
+### Issue 36: Prompt library — ask for a value at a manual stop
 - **Labels:** type/story, epic/engine
 - **Milestone:** Sprint 3 — Per-machine identity
 
@@ -70,7 +70,7 @@
 - [ ] Nothing in the library prints except through `log` (architecture §7).
 - [ ] Fixture tests cover a valid answer, an empty answer, a refused answer, no terminal, and check mode. The terminal cases run in a pseudo-terminal (`zsh/zpty`), as `tests/provision_spec.zsh` already does.
 
-### Issue 3: Inputs stage — load `.env` and ask once for missing keys
+### Issue 37: Inputs stage — load `.env` and ask once for missing keys
 - **Labels:** type/story, epic/inputs
 - **Milestone:** Sprint 3 — Per-machine identity
 
@@ -91,7 +91,7 @@
 - [ ] The parser and the writer are pure functions over text, fixture-tested with: no file, all keys set, empty values, quoted values, a value with spaces and an apostrophe, comments, an unknown key, and a malformed line.
 - [ ] The second consecutive run asks nothing and makes zero changes (M3).
 
-### Issue 4: Rename the Mac from `COMPUTER_NAME`
+### Issue 38: Rename the Mac from `COMPUTER_NAME`
 - **Labels:** type/story, epic/inputs
 - **Milestone:** Sprint 3 — Per-machine identity
 
