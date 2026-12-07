@@ -245,6 +245,7 @@ mod_security_run() {
   ask Name "type a name, then press Enter." any_answer || return $?
   log_finish
 }' > $TREE/modules/security.zsh
+      print -r -- 'mod_inputs_run() { return 0 }' > $TREE/modules/inputs.zsh
       print -r -- 'mod_defaults_run() { return 0 }' > $TREE/modules/defaults.zsh
       write_sudo_stub $TREE/sudo-stub
       : > $TREE/sudo-stub/ticket

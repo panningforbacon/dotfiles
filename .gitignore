@@ -1,5 +1,7 @@
 # Per-machine values; never committed (FR-3.1, NFR-3)
 .env
+# Written during a run, then renamed over .env
+.env.tmp
 
 # Finder metadata
 .DS_Store
