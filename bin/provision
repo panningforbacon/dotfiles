@@ -54,6 +54,7 @@ typeset -g CHECK_MODE=0 UPGRADE_MODE=0
 # idiom: typeset -ga declares a global (-g) array (-a).
 typeset -ga PROVISION_STAGES=(
   preflight
+  inputs
   security
   defaults
 )
