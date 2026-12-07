@@ -137,9 +137,10 @@ The summary is logged under the module name `summary`:
 HH:MM:SS  NOTE     [summary]         run: <c> changed · <o> ok · <f> failed
 HH:MM:SS  NOTE     [summary]         check: <w> would change · <o> ok · <f> failed
 HH:MM:SS  NOTE     [summary]         stopped at <stage> — fix what it reported, then re-run
+HH:MM:SS  NOTE     [summary]         Per-package setup notes: see comments in <checkout>/Brewfile
 ```
 
-The first line is replaced by the second in `--check` mode (FR-16.1). The third appears only when a stage ended the run. Every module is loaded before the first stage runs, so a missing or broken module fails before any change. A stage that returns 1 without a `FAIL` line, or returns anything other than 0, 1 or 2, gets a `FAIL` from `bin/provision`, so exit code 1 always has a line naming its source.
+The first line is replaced by the second in `--check` mode (FR-16.1). The third appears only when a stage ended the run. The fourth, the Brewfile pointer, appears only when the run exits 0, in normal and `--check` mode, and is then the last line of the run (FR-13.1, FR-15.3; sprint 4, D4). `<checkout>` is the checkout that ran, with the home folder shown as `~`. The third and fourth never appear together, because a stage that ends the run makes it exit 1 or 2. Every module is loaded before the first stage runs, ...
 
 **Expected manual stops on a fresh run:** Command Line Tools installer (1), admin password (1), per-machine inputs (1), Homebrew's password prompt for a package installer that needs root, today only `microsoft-office` (1), GitHub login (1), SSH passphrase (1). Six, against a budget of 12 (M2). Each further package whose installer needs root adds one.
 
@@ -467,3 +468,4 @@ Example of a function body:
 | 1.7 | 2026-12-07 | §2: `.gitignore` also lists `.env.tmp` (issue 37). |
 | 1.8 | 2026-12-07 | §6: `converge --passthrough`; its outcome rows and misuse rule; the Homebrew exception names it. §7: Homebrew's output listed as an exception (issue 44). |
 | 1.8 | 2026-12-07 | §5: the Homebrew environment set by the `brew` stage is shared state. §7: `log_color_on` (issue 46). |
+| 1.9 | 2026-12-07 | §4: the Brewfile pointer ends the summary of a run that exits 0, in both modes (sprint 4, D4; issue 48). |
