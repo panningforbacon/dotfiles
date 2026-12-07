@@ -70,7 +70,8 @@ Candidate stories:
 **Goal:** Homebrew is installed and usable by the run, and the Brewfile converges.
 
 Candidate stories:
-- Install Homebrew non-interactively; `brew shellenv` for the run (FR-6.3). The `.zprofile` line is sprint 6 (sprint 4, D2).- Brewfile module as one logged item with passthrough (FR-6.1, FR-6.2, CR-10, CR-11).
+- Install Homebrew non-interactively; `brew shellenv` for the run (FR-6.3). The `.zprofile` line is sprint 6 (sprint 4, D2).
+- Brewfile module as one logged item with passthrough (FR-6.1, FR-6.2, CR-10, CR-11).
 - Brewfile content from §8.1: a setup-note comment on every entry that needs one, and a header with the scope rule and the iCloud reminder (CR-8, CR-17, DEC-21R).
 - The `NOTE` pointer line in the summary (FR-13.1).
 
