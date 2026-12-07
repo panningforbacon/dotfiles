@@ -67,11 +67,10 @@ Candidate stories:
 
 ### Sprint 4 — Homebrew and the Brewfile
 
-**Goal:** Homebrew is installed and on `PATH`, and the Brewfile converges.
+**Goal:** Homebrew is installed and usable by the run, and the Brewfile converges.
 
 Candidate stories:
-- Install Homebrew non-interactively; `brew shellenv` in `.zprofile` (FR-6.3).
-- Brewfile module as one logged item with passthrough (FR-6.1, FR-6.2, CR-10, CR-11).
+- Install Homebrew non-interactively; `brew shellenv` for the run (FR-6.3). The `.zprofile` line is sprint 6 (sprint 4, D2).- Brewfile module as one logged item with passthrough (FR-6.1, FR-6.2, CR-10, CR-11).
 - Brewfile content from §8.1: a setup-note comment on every entry that needs one, and a header with the scope rule and the iCloud reminder (CR-8, CR-17, DEC-21R).
 - The `NOTE` pointer line in the summary (FR-13.1).
 
@@ -90,7 +89,7 @@ Candidate stories:
 
 Candidate stories:
 - Linking engine per ADR-0007 (FR-8.2, FR-8.3).
-- `.zshrc` and `.zprofile` with their required blocks (FR-8.1, CR-14).
+- `.zshrc` and `.zprofile` with their required blocks, including `brew shellenv` in `.zprofile` (FR-8.1, FR-6.3, CR-14)
 - Header-only files for antidote, starship, Ghostty and Neovim (FR-8.5, CR-14).
 
 ### Sprint 7 — Git, SSH and GitHub
@@ -145,3 +144,4 @@ Candidate stories:
 | 0.2 | 2026-09-28 | Applied CR-12 to CR-18: 10 sprints; spikes S-3 and S-5 cancelled; E10 removed; E4 renamed. |
 | 1.1 | 2026-12-06 | Scope is PRD v1.5. The macOS 27 prerequisite is replaced by DEC-37; sprint 8 gains the upgrade and the repeat verification. Sprint 2 goal follows CR-20. |
 | 1.2 | 2026-12-06 | Scope is PRD v1.6 (CR-24 to CR-26, sprint 3 issue 1). |
+| 1.3 | 2026-12-07 | Sprint 4 decision D2: `brew shellenv` in `.zprofile` moves to sprint 6; the sprint 4 goal reads "usable by the run". |
