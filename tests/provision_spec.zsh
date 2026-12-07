@@ -44,6 +44,7 @@ mod_$1_run() {
     write_stub preflight
     write_stub inputs
     write_stub security
+    write_stub brew
     write_stub defaults
     write_sudo_stub $TREE/sudo-stub
     : > $TREE/sudo-stub/ticket
@@ -54,6 +55,8 @@ mod_$1_run() {
     unset STUB_inputs_KEEPALIVE STUB_inputs_HANG
     unset STUB_security_LOG STUB_security_RC STUB_security_CRASH
     unset STUB_security_KEEPALIVE STUB_security_HANG
+    unset STUB_brew_LOG STUB_brew_RC STUB_brew_CRASH
+    unset STUB_brew_KEEPALIVE STUB_brew_HANG
     unset STUB_defaults_LOG STUB_defaults_RC STUB_defaults_CRASH
     unset STUB_defaults_KEEPALIVE STUB_defaults_HANG
     export DOTFILES_SUDO=$TREE/sudo-stub/sudo DOTFILES_SUDO_REFRESH=1
@@ -91,7 +94,8 @@ mod_$1_run() {
       The line 2 of stdout should equal '10:41:02  NOTE     [preflight]       check=0 upgrade=0'
       The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          check=0 upgrade=0'
       The line 8 of stdout should equal '10:41:02  NOTE     [security]        check=0 upgrade=0'
-      The line 11 of stdout should equal '10:41:02  NOTE     [defaults]        check=0 upgrade=0'
+      The line 11 of stdout should equal '10:41:02  NOTE     [brew]            check=0 upgrade=0'
+      The line 14 of stdout should equal '10:41:02  NOTE     [defaults]        check=0 upgrade=0'
     End
 
     It '--check and --upgrade reach every stage (FR-16.1, CR-11)'
@@ -100,7 +104,8 @@ mod_$1_run() {
       The line 2 of stdout should equal '10:41:02  NOTE     [preflight]       check=1 upgrade=1'
       The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          check=1 upgrade=1'
       The line 8 of stdout should equal '10:41:02  NOTE     [security]        check=1 upgrade=1'
-      The line 11 of stdout should equal '10:41:02  NOTE     [defaults]        check=1 upgrade=1'
+      The line 11 of stdout should equal '10:41:02  NOTE     [brew]            check=1 upgrade=1'
+      The line 14 of stdout should equal '10:41:02  NOTE     [defaults]        check=1 upgrade=1'
     End
   End
 
@@ -112,9 +117,10 @@ mod_$1_run() {
       The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start'
       The line 5 of stdout should equal '10:41:02  ▶        [inputs]          start'
       The line 8 of stdout should equal '10:41:02  ▶        [security]        start'
-      The line 11 of stdout should equal '10:41:02  ▶        [defaults]        start'
-      The line 15 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
-      The lines of stdout should equal 15
+      The line 11 of stdout should equal '10:41:02  ▶        [brew]            start'
+      The line 14 of stdout should equal '10:41:02  ▶        [defaults]        start'
+      The line 18 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
+      The lines of stdout should equal 18
       The stderr should equal ''
     End
 
@@ -122,7 +128,7 @@ mod_$1_run() {
       export STUB_preflight_LOG=OK STUB_defaults_LOG=DIFF
       When run provision --check
       The status should equal 0
-      The line 15 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
+      The line 18 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
     End
 
     It 'a security FAIL stops the run before defaults; exit 1'
@@ -132,6 +138,15 @@ mod_$1_run() {
       The stdout should not include '[defaults]'
       The stdout should include 'stopped at security'
       The stderr should equal '10:41:02  FAIL     [security]        item: stub line'
+    End
+
+    It 'a brew FAIL stops the run before defaults; exit 1'
+      export STUB_brew_LOG=FAIL STUB_brew_RC=1
+      When run provision
+      The status should equal 1
+      The stdout should not include '[defaults]'
+      The stdout should include 'stopped at brew'
+      The stderr should equal '10:41:02  FAIL     [brew]            item: stub line'
     End
 
     It 'a stage returning 1 stops the run; the summary still prints; exit 1'
@@ -284,6 +299,43 @@ mod_$1_run() {
       When run provision --help
       The status should equal 0
       The stdout should include "declared in ${TREE:A}."
+    End
+
+    # brew resets the sudo ticket, so a stage that needs root after it would
+    # ask for the password again. A stage needs root when its module calls
+    # $DOTFILES_SUDO or sudo_acquire. The stage list is read from
+    # bin/provision as text, so no run is needed.
+    stages_and_root() {
+      emulate -L zsh; setopt EXTENDED_GLOB
+      local root=$SHELLSPEC_PROJECT_ROOT stage module
+      local text=$(<$root/bin/provision)
+      local -a stages before after
+      local -i brew_seen=0
+      # idiom: (#b) turns on backreferences, so the text between the
+      # array's parentheses lands in $match[1]. [^\)]# is any run of
+      # characters other than a closing parenthesis.
+      [[ $text == (#b)*'PROVISION_STAGES=('([^\)]#)')'* ]] || return 1
+      # idiom: ${=name} splits the value into words, here at spaces and
+      # newlines.
+      stages=( ${=match[1]} )
+      for stage in $stages; do
+        [[ $stage == brew ]] && brew_seen=1
+        module=$(<$root/modules/$stage.zsh)
+        # The quotes make $DOTFILES_SUDO literal text in the pattern.
+        if [[ $module == *('$DOTFILES_SUDO'|sudo_acquire)* ]]; then
+          if (( brew_seen )); then after+=( $stage ); else before+=( $stage ); fi
+        fi
+      done
+      print -r -- "brew in stages: $brew_seen"
+      print -r -- "needs root, at or after brew: [${after}]"
+      (( $#before )) && print -r -- 'needs root, before brew: found'
+    }
+
+    It 'every stage that needs root runs before brew (ADR-0008, architecture §4)'
+      When call stages_and_root
+      The line 1 of stdout should equal 'brew in stages: 1'
+      The line 2 of stdout should equal 'needs root, at or after brew: []'
+      The line 3 of stdout should equal 'needs root, before brew: found'
     End
   End
 End

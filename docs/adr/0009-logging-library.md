@@ -17,12 +17,13 @@ CR-18 reduced the vocabulary to `OK`, `CHANGED`, `DIFF`, `FAIL`, `WARN`, `ACTION
 
 ## Decision
 
-**One library, `lib/log.zsh`, is the only code allowed to print. It has three functions:**
+**One library, `lib/log.zsh`, is the only code allowed to print. It has four functions:**
 
 ```zsh
 log_start <module>                     # ▶ header; sets the current module
 log <STATUS> <subject> <message>       # every other line
 log_finish                             # ■ header with this module's counts
+log_color_on <fd>                      # 0 when lines on fd are colored; prints nothing
 ```
 
 - **Table-driven.** One associative array maps each status to its stream, color and counter (`docs/architecture.md` §7). `log` looks the status up. An unknown status prints a `FAIL` naming it, so a typo fails loudly on first use.
@@ -52,3 +53,4 @@ log_finish                             # ■ header with this module's counts
 | 0.1 | 2026-09-28 | Accepted during chartering (one function per status). |
 | 0.2 | 2026-09-28 | Table-driven `log` function and reduced vocabulary (DEC-29, DEC-30, CR-18). |
 | 0.3 | 2026-12-06 | `log_start` takes the module only; the start header carries no item count (CR-22). Edited under working agreements §6 to follow an approved CR that leaves the decision standing. |
+| 0.4 | 2026-12-07 | Edited under working agreements §6 to correct an error: the color decision also sets `HOMEBREW_NO_COLOR`, which needs a public function, so the list of functions names `log_color_on` (issue 46). |

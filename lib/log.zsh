@@ -5,6 +5,7 @@
 #   log_start <module>                  ▶ header; sets LOG_MODULE
 #   log <STATUS> <subject> <message>    every other line
 #   log_finish                          ■ header with LOG_MODULE's counts
+#   log_color_on <fd>                   0 when lines on fd are colored
 #
 # An empty subject prints the message alone, for the compact settings form.
 #
@@ -20,10 +21,13 @@
 #   └── _log_emit
 #   log_finish
 #   └── _log_emit
-# contract: each call prints one line, FAIL to stderr and the rest to
-#   stdout. log_start and log return 1 on a malformed call, after printing
-#   a FAIL line of their own.
- 
+#   log_color_on
+#   └── _log_color_on
+# contract: log_start, log and log_finish each print one line, FAIL to
+#   stderr and the rest to stdout. log_start and log return 1 on a
+#   malformed call, after printing a FAIL line of their own. log_color_on
+#   prints nothing and returns 0 when lines on fd are colored.
+
 # Provides the strftime builtin and $EPOCHSECONDS, so no `date` process is
 # started per line.
 
@@ -123,6 +127,15 @@ log_finish() {
   # idiom: ${name:-0} expands to 0 when name is unset or empty.
   _log_emit 1 $_LOG_HEADER_SGR $_LOG_FINISH_TAG \
     "finish — ${LOG_COUNTS[${module}:changed]:-0} changed · ${LOG_COUNTS[${module}:ok]:-0} ok · ${LOG_COUNTS[${module}:failed]:-0} failed"
+}
+
+# log_color_on <fd>
+# Returns 0 when lines written to fd are colored, and 1 otherwise. Code that
+# runs a program with colored output of its own, such as Homebrew, asks here
+# so both follow the same decision.
+log_color_on() {
+  emulate -L zsh
+  _log_color_on $1
 }
 
 # --- private -----------------------------------------------------------------

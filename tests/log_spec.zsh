@@ -202,6 +202,33 @@ Describe 'lib/log.zsh'
       The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: m'
     End
 
+    # Code that runs a program with its own colors asks log_color_on, so both
+    # follow one decision.
+    Describe 'log_color_on (DEC-28)'
+      It 'returns 1, printing nothing, when the stream is not a terminal'
+        When call log_color_on 1
+        The status should be failure
+        The stdout should equal ''
+        The stderr should equal ''
+      End
+
+      Describe 'when the stream counts as a terminal'
+        _log_color_on() { [[ -z ${NO_COLOR:-} ]] }
+
+        It 'returns 0'
+          When call log_color_on 1
+          The status should be success
+          The stdout should equal ''
+        End
+
+        It 'returns 1 when NO_COLOR is set'
+          export NO_COLOR=1
+          When call log_color_on 1
+          The status should be failure
+        End
+      End
+    End
+
     # The tests above stub the terminal check. These run the real one inside a
     # pseudo-terminal (zsh/zpty), so stdout really is a TTY.
     Describe 'in a real terminal'
