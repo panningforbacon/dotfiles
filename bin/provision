@@ -48,9 +48,12 @@ typeset -g DOTFILES_DIR=${0:A:h:h}
 typeset -g CHECK_MODE=0 UPGRADE_MODE=0
 
 # The stage order is this array, never file-name order.
+# Every stage that needs root comes before the first `brew` command, which
+# resets the sudo ticket (ADR-0008, architecture §4).
 # idiom: typeset -ga declares a global (-g) array (-a).
 typeset -ga PROVISION_STAGES=(
   preflight
+  security
   defaults
 )
 

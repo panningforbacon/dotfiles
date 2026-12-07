@@ -42,12 +42,15 @@ mod_$1_run() {
     cp $SHELLSPEC_PROJECT_ROOT/bin/provision $TREE/bin/provision
     cp -R $SHELLSPEC_PROJECT_ROOT/lib $TREE/lib
     write_stub preflight
+    write_stub security
     write_stub defaults
     write_sudo_stub $TREE/sudo-stub
     : > $TREE/sudo-stub/ticket
     unset NO_COLOR CHECK_MODE UPGRADE_MODE
     unset STUB_preflight_LOG STUB_preflight_RC STUB_preflight_CRASH
     unset STUB_preflight_KEEPALIVE STUB_preflight_HANG
+    unset STUB_security_LOG STUB_security_RC STUB_security_CRASH
+    unset STUB_security_KEEPALIVE STUB_security_HANG
     unset STUB_defaults_LOG STUB_defaults_RC STUB_defaults_CRASH
     unset STUB_defaults_KEEPALIVE STUB_defaults_HANG
     export DOTFILES_SUDO=$TREE/sudo-stub/sudo DOTFILES_SUDO_REFRESH=1
@@ -83,14 +86,16 @@ mod_$1_run() {
       When run provision
       The status should equal 0
       The line 2 of stdout should equal '10:41:02  NOTE     [preflight]       check=0 upgrade=0'
-      The line 5 of stdout should equal '10:41:02  NOTE     [defaults]        check=0 upgrade=0'
+      The line 5 of stdout should equal '10:41:02  NOTE     [security]        check=0 upgrade=0'
+      The line 8 of stdout should equal '10:41:02  NOTE     [defaults]        check=0 upgrade=0'
     End
 
     It '--check and --upgrade reach every stage (FR-16.1, CR-11)'
       When run provision --check --upgrade
       The status should equal 0
       The line 2 of stdout should equal '10:41:02  NOTE     [preflight]       check=1 upgrade=1'
-      The line 5 of stdout should equal '10:41:02  NOTE     [defaults]        check=1 upgrade=1'
+      The line 5 of stdout should equal '10:41:02  NOTE     [security]        check=1 upgrade=1'
+      The line 8 of stdout should equal '10:41:02  NOTE     [defaults]        check=1 upgrade=1'
     End
   End
 
@@ -100,9 +105,10 @@ mod_$1_run() {
       When run provision
       The status should equal 0
       The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start'
-      The line 5 of stdout should equal '10:41:02  ▶        [defaults]        start'
-      The line 9 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
-      The lines of stdout should equal 9
+      The line 5 of stdout should equal '10:41:02  ▶        [security]        start'
+      The line 8 of stdout should equal '10:41:02  ▶        [defaults]        start'
+      The line 12 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
+      The lines of stdout should equal 12
       The stderr should equal ''
     End
 
@@ -110,7 +116,16 @@ mod_$1_run() {
       export STUB_preflight_LOG=OK STUB_defaults_LOG=DIFF
       When run provision --check
       The status should equal 0
-      The line 9 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
+      The line 12 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
+    End
+
+    It 'a security FAIL stops the run before defaults; exit 1'
+      export STUB_security_LOG=FAIL STUB_security_RC=1
+      When run provision
+      The status should equal 1
+      The stdout should not include '[defaults]'
+      The stdout should include 'stopped at security'
+      The stderr should equal '10:41:02  FAIL     [security]        item: stub line'
     End
 
     It 'a stage returning 1 stops the run; the summary still prints; exit 1'

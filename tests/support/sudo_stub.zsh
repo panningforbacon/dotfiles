@@ -10,6 +10,8 @@
 #   ticket   present while the ticket is valid; `-v` creates it
 #   refuse   if present, `-v` prints sudo's retry notice and fails
 #   stdin    `-v` copies one line of its stdin here when read-stdin exists
+# `-n <command…>` runs the command when the ticket is valid. Without one it
+# prints sudo's own message and fails, as real sudo does: -n never prompts.
 # It uses builtins only, so it still runs when PATH is empty.
 
 write_sudo_stub() {
@@ -33,6 +35,14 @@ case "$*" in
     ;;
   (-n -v)
     [[ -e $dir/ticket ]] || exit 1
+    ;;
+  (-n\ *)
+    if [[ ! -e $dir/ticket ]]; then
+      print -u2 -r -- "sudo: a password is required"
+      exit 1
+    fi
+    shift
+    exec "$@"
     ;;
   (*)
     exit 64
