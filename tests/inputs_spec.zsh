@@ -1,28 +1,95 @@
-# Fixture tests for modules/inputs.zsh (ADR-0010; FR-3.1, FR-3.2, FR-3.5,
-# FR-16.1; CR-18, CR-24, CR-25).
-# The parser, the writer, the hostname rule and the validators are pure and
-# are called directly. The stage runs against a temporary checkout that
-# holds only .env.example and, per test, a .env. Cases where an answer is
-# typed run in a pseudo-terminal (zsh/zpty), where stdin is a terminal.
+# Fixture tests for modules/inputs.zsh (ADR-0010; FR-2.3, FR-3.1 to FR-3.5,
+# FR-14.1, FR-16.1; CR-18, CR-24, CR-25).
+# The parser, the writer, the hostname rule, the scutil reader and the
+# validators are pure and are called directly. The stage runs against a
+# temporary checkout that holds only .env.example and, per test, a .env.
+# sudo and scutil are stand-ins in every test, so no test reads or renames
+# the machine it runs on. Cases where an answer is typed run in a
+# pseudo-terminal (zsh/zpty), where stdin is a terminal.
 
 Describe 'modules/inputs.zsh'
+  Include "$SHELLSPEC_PROJECT_ROOT/tests/support/sudo_stub.zsh"
   Include "$SHELLSPEC_PROJECT_ROOT/lib/log.zsh"
   Include "$SHELLSPEC_PROJECT_ROOT/lib/converge.zsh"
+  Include "$SHELLSPEC_PROJECT_ROOT/lib/sudo.zsh"
   Include "$SHELLSPEC_PROJECT_ROOT/lib/prompt.zsh"
   Include "$SHELLSPEC_PROJECT_ROOT/modules/inputs.zsh"
 
   _log_now() { REPLY=10:41:02 }
 
   FIXTURES="$SHELLSPEC_PROJECT_ROOT/tests/fixtures/env"
+  SCUTIL_FIXTURES="$SHELLSPEC_PROJECT_ROOT/tests/fixtures/scutil"
   TREE="$SHELLSPEC_TMPBASE/inputs-checkout"
+  WORK="$SHELLSPEC_TMPBASE/inputs-names"
 
+  # The stand-in for scutil. Each name is a file in names/, holding the
+  # name; a missing file is a name that is not set. Every call is recorded.
+  # --set writes the name, unless the file `stuck` exists: then the command
+  # succeeds without the effect. If the file `garbled` exists, --get prints
+  # something no parser knows.
+  write_scutil_stub() {
+    mkdir -p $WORK/names
+    print -r -- '#!/bin/zsh -f
+dir=${0:A:h}
+print -r -- "$*" >> $dir/scutil-calls
+case $1 in
+  (--get)
+    if [[ -e $dir/garbled ]]; then
+      print -r -- "SCDynamicStore: no connection"
+      exit 3
+    fi
+    if [[ -e $dir/names/$2 ]]; then
+      print -r -- "$(<$dir/names/$2)"
+      exit 0
+    fi
+    print -u2 -r -- "$2: not set"
+    exit 1
+    ;;
+  (--set)
+    [[ -e $dir/stuck ]] || print -r -- "$3" > $dir/names/$2
+    ;;
+  (*)
+    exit 64
+    ;;
+esac' > $WORK/scutil
+    chmod +x $WORK/scutil
+  }
+
+  # mac_names <computer name> <local hostname> [<hostname>]
+  # What the stand-in reports next. No hostname means not set.
+  mac_names() {
+    # idiom: (N) makes a pattern that matches nothing expand to nothing,
+    # where zsh would otherwise stop with an error.
+    rm -f $WORK/names/*(N)
+    print -r -- "$1" > $WORK/names/ComputerName
+    print -r -- "$2" > $WORK/names/LocalHostName
+    (( # > 2 )) && print -r -- "$3" > $WORK/names/HostName
+    return 0
+  }
+  mac_name() { [[ -e $WORK/names/$1 ]] && print -r -- "$(<$WORK/names/$1)" || print -r -- 'not set' }
+
+  # set_calls: how many times scutil --set was called.
+  set_calls() {
+    local text=''
+    [[ -e $WORK/scutil-calls ]] && text=$(<$WORK/scutil-calls)
+    print -r -- ${#${(M)${(f)text}:#--set *}}
+  }
+
+  # Defaults describe a Mac whose three names already match all-set.env,
+  # and a valid sudo ticket.
   setup() {
     unset NO_COLOR
     CHECK_MODE=0 LOG_MODULE=provision LOG_COUNTS=() INPUTS=()
-    rm -rf $TREE
-    mkdir -p $TREE
+    rm -rf $TREE $WORK
+    mkdir -p $TREE $WORK
     cp $SHELLSPEC_PROJECT_ROOT/.env.example $TREE/.env.example
     DOTFILES_DIR=$TREE
+    write_sudo_stub $WORK/sudo-stub
+    : > $WORK/sudo-stub/ticket
+    DOTFILES_SUDO=$WORK/sudo-stub/sudo
+    write_scutil_stub
+    DOTFILES_SCUTIL=$WORK/scutil
+    mac_names BaconAir BaconAir BaconAir
   }
   BeforeEach 'setup'
 
@@ -151,6 +218,8 @@ Describe 'modules/inputs.zsh'
       'a_b.c'                'abc'
       '!!!'                  ''
       '   '                  ''
+      'Bacon’s MacBook Pro'  'Bacons-MacBook-Pro'
+      'Mac  mini'            'Mac--mini'
     End
     It "derives [$2] from [$1]"
       When call _inputs_hostname "$1"
@@ -185,6 +254,41 @@ Describe 'modules/inputs.zsh'
     The variable REPLY should equal 'not a GitHub no-reply address (ID+USERNAME@users.noreply.github.com)'
   End
 
+  Describe '_inputs_name_state (pure)'
+    state_of() {
+      _inputs_name_state $1 "$2" $3
+      print -r -- "rc=$? reply=[$REPLY]"
+    }
+    state_of_fixture() { state_of $1 "$(<$SCUTIL_FIXTURES/$2)" $3 }
+
+    Describe 'reads the captured fixtures'
+      Parameters
+        0 get-ComputerName-captured-26.6.2.txt     ComputerName  "rc=0 reply=[Bacon’s MacBook Pro]"
+        0 get-LocalHostName-captured-26.6.2.txt    LocalHostName 'rc=0 reply=[Bacons-MacBook-Pro]'
+        1 get-HostName-not-set-captured-26.6.2.txt HostName      'rc=1 reply=[]'
+      End
+      It "reads $2 (exit $1)"
+        When call state_of_fixture $1 $2 $3
+        The stdout should equal "$4"
+      End
+    End
+
+    Describe 'refuses anything else'
+      Parameters
+        0   ''                         HostName
+        0   $'a\nb'                    HostName
+        1   'LocalHostName: not set'   HostName
+        1   'HostName: not set '       HostName
+        2   'HostName: not set'        HostName
+        127 'zsh: command not found'   HostName
+      End
+      It "refuses exit $1 with [$2]"
+        When call state_of $1 "$2" $3
+        The stdout should equal 'rc=2 reply=[]'
+      End
+    End
+  End
+
   Describe 'mod_inputs_run without typing'
     use() { cp $FIXTURES/$1 $TREE/.env }
     # ShellSpec passes its own stdin through, which is the terminal when
@@ -199,7 +303,7 @@ Describe 'modules/inputs.zsh'
       The line 2 of stdout should equal "10:41:02  OK       [inputs]          COMPUTER_NAME: already set to 'BaconAir' — skipping"
       The line 3 of stdout should equal "10:41:02  OK       [inputs]          GIT_AUTHOR_NAME: already set to 'Bacon' — skipping"
       The line 4 of stdout should equal "10:41:02  OK       [inputs]          GIT_AUTHOR_EMAIL: already set to '12345+bacon@users.noreply.github.com' — skipping"
-      The lines of stdout should equal 5
+      The lines of stdout should equal 8
       The stdout should not include 'ACTION'
       The value "$INPUTS[GIT_AUTHOR_EMAIL]" should equal '12345+bacon@users.noreply.github.com'
     End
@@ -278,6 +382,118 @@ Describe 'modules/inputs.zsh'
       The stderr should include 'is missing — restore it with git checkout -- .env.example, then re-run'
       The stdout should include 'finish — 0 changed · 0 ok · 1 failed'
     End
+
+    Describe 'mod_inputs_run names the Mac (FR-3.3, FR-3.4)'
+      It 'every name matches: three OK lines, scutil --set never called (FR-14.1)'
+        use all-set.env
+        When call run_stage
+        The status should equal 0
+        The line 5 of stdout should equal "10:41:02  OK       [inputs]          Computer name: already set to 'BaconAir' — skipping"
+        The line 6 of stdout should equal "10:41:02  OK       [inputs]          Local hostname: already set to 'BaconAir' — skipping"
+        The line 7 of stdout should equal "10:41:02  OK       [inputs]          Hostname: already set to 'BaconAir' — skipping"
+        The line 8 of stdout should equal '10:41:02  ■        [inputs]          finish — 0 changed · 6 ok · 0 failed'
+        The value "$(set_calls)" should equal 0
+        The path "$WORK/sudo-stub/calls" should not be exist
+      End
+
+      It 'the captured Mac: a curly apostrophe differs, the hostname is unset (CR-18)'
+        print -r -- $'COMPUTER_NAME=\'Bacon\'s MacBook Pro\'\nGIT_AUTHOR_NAME=Bacon\nGIT_AUTHOR_EMAIL=12345+bacon@users.noreply.github.com' > $TREE/.env
+        mac_names 'Bacon’s MacBook Pro' 'Bacons-MacBook-Pro'
+        When call run_stage
+        The status should equal 0
+        The line 5 of stdout should equal "10:41:02  CHANGED  [inputs]          Computer name: set to 'Bacon's MacBook Pro' — verified"
+        The line 6 of stdout should equal "10:41:02  OK       [inputs]          Local hostname: already set to 'Bacons-MacBook-Pro' — skipping"
+        The line 7 of stdout should equal "10:41:02  CHANGED  [inputs]          Hostname: set to 'Bacons-MacBook-Pro' — verified"
+        The value "$(mac_name ComputerName)" should equal "Bacon's MacBook Pro"
+        The value "$(mac_name HostName)" should equal 'Bacons-MacBook-Pro'
+      End
+
+      It 'writes through sudo -n with the existing ticket, and never asks (FR-2.3)'
+        use all-set.env
+        mac_names Old Old
+        When call run_stage
+        The status should equal 0
+        The stdout should not include 'ACTION'
+        The line 1 of contents of file "$WORK/sudo-stub/calls" should equal "-n $WORK/scutil --set ComputerName BaconAir"
+        The line 2 of contents of file "$WORK/sudo-stub/calls" should equal "-n $WORK/scutil --set LocalHostName BaconAir"
+        The line 3 of contents of file "$WORK/sudo-stub/calls" should equal "-n $WORK/scutil --set HostName BaconAir"
+        The lines of contents of file "$WORK/sudo-stub/calls" should equal 3
+      End
+
+      It 'no ticket: one FAIL with sudo'"'"'s message, no prompt, nothing renamed'
+        use all-set.env
+        mac_names Old Old Old
+        rm $WORK/sudo-stub/ticket
+        When call run_stage
+        The status should equal 1
+        The stdout should not include 'ACTION'
+        The line 1 of stderr should equal '10:41:02  FAIL     [inputs]          Computer name: sudo: a password is required — re-run; if it fails again, shorten or simplify COMPUTER_NAME in .env'
+        The lines of stderr should equal 3
+        The value "$(mac_name ComputerName)" should equal 'Old'
+      End
+
+      It 'a command that succeeds without the effect: FAIL with expected and found, never CHANGED'
+        use all-set.env
+        mac_names BaconAir BaconAir
+        : > $WORK/stuck
+        When call run_stage
+        The status should equal 1
+        The stdout should not include 'CHANGED'
+        The stderr should equal "10:41:02  FAIL     [inputs]          Hostname: expected set to 'BaconAir', found not set — re-run; if it fails again, shorten or simplify COMPUTER_NAME in .env"
+      End
+
+      It 'output nobody recognizes: one FAIL quoting it per name, scutil --set never called'
+        use all-set.env
+        : > $WORK/garbled
+        When call run_stage
+        The status should equal 1
+        The line 1 of stderr should equal "10:41:02  FAIL     [inputs]          Computer name: could not read the name (got 'SCDynamicStore: no connection') — run $WORK/scutil --get ComputerName and check what it prints"
+        The lines of stderr should equal 3
+        The line 5 of stdout should equal '10:41:02  ■        [inputs]          finish — 0 changed · 3 ok · 3 failed'
+        The value "$(set_calls)" should equal 0
+      End
+
+      It 'check mode: one DIFF per name that differs, only --get called, no sudo (FR-16.1)'
+        use all-set.env
+        mac_names 'Bacon’s MacBook Pro' 'BaconAir'
+        CHECK_MODE=1
+        When call run_stage
+        The status should equal 0
+        The line 5 of stdout should equal "10:41:02  DIFF     [inputs]          Computer name: set to 'Bacon’s MacBook Pro' — would change"
+        The line 6 of stdout should equal "10:41:02  OK       [inputs]          Local hostname: already set to 'BaconAir' — skipping"
+        The line 7 of stdout should equal '10:41:02  DIFF     [inputs]          Hostname: not set — would change'
+        The value "$(set_calls)" should equal 0
+        The path "$WORK/sudo-stub/calls" should not be exist
+      End
+
+      It 'check mode without COMPUTER_NAME: one NOTE per name, scutil never called'
+        CHECK_MODE=1
+        When call run_stage
+        The status should equal 0
+        The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          Computer name: checked once COMPUTER_NAME is set in .env'
+        The line 6 of stdout should equal '10:41:02  NOTE     [inputs]          Local hostname: checked once COMPUTER_NAME is set in .env'
+        The line 7 of stdout should equal '10:41:02  NOTE     [inputs]          Hostname: checked once COMPUTER_NAME is set in .env'
+        The path "$WORK/scutil-calls" should not be exist
+      End
+
+      It 'editing COMPUTER_NAME renames the Mac, and the next run changes nothing (FR-3.4, M3)'
+        rename_twice() {
+          use all-set.env
+          run_stage >/dev/null
+          _inputs_render "$(<$TREE/.env)" COMPUTER_NAME 'Mac  mini'
+          print -rn -- "$REPLY" > $TREE/.env
+          run_stage
+          run_stage
+        }
+        When call rename_twice
+        The status should equal 0
+        The line 5 of stdout should equal "10:41:02  CHANGED  [inputs]          Computer name: set to 'Mac  mini' — verified"
+        The line 6 of stdout should equal "10:41:02  CHANGED  [inputs]          Local hostname: set to 'Mac--mini' — verified"
+        The line 7 of stdout should equal "10:41:02  CHANGED  [inputs]          Hostname: set to 'Mac--mini' — verified"
+        The line 16 of stdout should equal '10:41:02  ■        [inputs]          finish — 0 changed · 6 ok · 0 failed'
+      End
+
+    End
   End
 
   Describe 'writing one key (the converge steps)'
@@ -316,6 +532,7 @@ Describe 'modules/inputs.zsh'
     local inner="source ${(q)root}/lib/log.zsh; source ${(q)root}/lib/converge.zsh
 source ${(q)root}/lib/prompt.zsh; source ${(q)root}/modules/inputs.zsh
 _log_now() { REPLY=10:41:02 }; DOTFILES_DIR=${(q)TREE}; CHECK_MODE=0
+DOTFILES_SUDO=${(q)DOTFILES_SUDO}; DOTFILES_SCUTIL=${(q)DOTFILES_SCUTIL}
 mod_inputs_run; print -r -- rc=\$?"
     zpty inpty "NO_COLOR=1 /bin/zsh -f -c ${(qq)inner}"
     for answer in "$@"; do
@@ -351,8 +568,11 @@ mod_inputs_run; print -r -- rc=\$?"
       The line 5 of stdout should equal '10:41:02  CHANGED  [inputs]          COMPUTER_NAME: written to .env — verified'
       The line 6 of stdout should equal '10:41:02  CHANGED  [inputs]          GIT_AUTHOR_NAME: written to .env — verified'
       The line 7 of stdout should equal '10:41:02  CHANGED  [inputs]          GIT_AUTHOR_EMAIL: written to .env — verified'
-      The line 8 of stdout should equal '10:41:02  ■        [inputs]          finish — 3 changed · 0 ok · 0 failed'
-      The line 9 of stdout should equal 'rc=0'
+      The line 8 of stdout should equal "10:41:02  CHANGED  [inputs]          Computer name: set to 'Bacon's MacBook Air' — verified"
+      The line 9 of stdout should equal "10:41:02  CHANGED  [inputs]          Local hostname: set to 'Bacons-MacBook-Air' — verified"
+      The line 10 of stdout should equal "10:41:02  CHANGED  [inputs]          Hostname: set to 'Bacons-MacBook-Air' — verified"
+      The line 11 of stdout should equal '10:41:02  ■        [inputs]          finish — 6 changed · 0 ok · 0 failed'
+      The line 12 of stdout should equal 'rc=0'
       The contents of file "$TREE/.env" should equal $'COMPUTER_NAME=\'Bacon\'s MacBook Air\'\nGIT_AUTHOR_NAME=\'Bacon\'\nGIT_AUTHOR_EMAIL=\''"$EMAIL"\'
       The path "$TREE/.env.tmp" should not be exist
     End
@@ -384,7 +604,7 @@ mod_inputs_run; print -r -- rc=\$?"
       The contents of file "$TREE/.env" should equal $'COMPUTER_NAME=BaconAir\nGIT_AUTHOR_NAME=Bacon\nGIT_AUTHOR_EMAIL=\''"$EMAIL"\'
     End
 
-    It 'the second run asks nothing and changes nothing'
+    It 'the second run asks nothing and changes nothing (M3)'
       second_run() {
         pty_run "Bacon's MacBook Air" 'Bacon' "$EMAIL" >/dev/null
         cp $TREE/.env $TREE/.env.first
@@ -393,9 +613,10 @@ mod_inputs_run; print -r -- rc=\$?"
       }
       When call second_run
       The stdout should not include 'ACTION'
-      The stdout should include 'finish — 0 changed · 3 ok · 0 failed'
+      The stdout should include 'finish — 0 changed · 6 ok · 0 failed'
       The stdout should include 'rc=0'
-      The line 7 of stdout should equal 'unchanged'
+      The line 10 of stdout should equal 'unchanged'
+      The value "$(set_calls)" should equal 3
     End
   End
 
@@ -403,6 +624,12 @@ mod_inputs_run; print -r -- rc=\$?"
     It 'uses the -f shebang (DEC-18)'
       The line 1 of contents of file "$SHELLSPEC_PROJECT_ROOT/modules/inputs.zsh" should equal '#!/bin/zsh -f'
     End
+
+  It 'reads the real scutil by default'
+    default_scutil() { /bin/zsh -f -c "unset DOTFILES_SCUTIL; source ${(q)SHELLSPEC_PROJECT_ROOT}/modules/inputs.zsh; print -r -- \$DOTFILES_SCUTIL" }
+    When call default_scutil
+    The stdout should equal '/usr/sbin/scutil'
+  End
 
     It '.gitignore lists .env and the temporary file (FR-3.1)'
       The contents of file "$SHELLSPEC_PROJECT_ROOT/.gitignore" should include $'\n.env\n'
