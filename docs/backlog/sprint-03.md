@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft 0.1, for PO and tech lead review |
+| **Status** | 0.1 Accepted by PO 2026, Dec 6 |
 | **Milestone** | `Sprint 3 — Per-machine identity` |
 | **Goal** | A first run asks for per-machine values once; changing `COMPUTER_NAME` renames the Mac. |
 | **How to use this file** | Create the milestone and issues by hand, as described in `docs/backlog/sprint-01.md`. New label needed: `epic/inputs`. |
