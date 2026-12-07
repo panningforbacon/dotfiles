@@ -121,7 +121,7 @@ Arguments after the command are passed through, for example `… bootstrap.zsh)"
 | 2 | Per-machine inputs | `inputs` | FR-3 | One prompt for missing `.env` keys |
 | 3 | Security baseline | `security` | FR-5 | No (FileVault is a warning) |
 | 4 | Packages and apps | `brew` | FR-6, CR-8, CR-10, CR-11 | Homebrew's own password prompt, for a package installer that needs root (FR-2.3) |
-| 5 | Runtimes | `runtimes` | FR-7, FR-12 | No |
+| 5 | Runtimes | `runtimes` | FR-7, FR-12, CR-28, ADR-0011 | No |
 | 6 | Dotfiles | `dotfiles` | FR-8, CR-14 | No |
 | 7 | Identity | `identity` | FR-9 | GitHub login; SSH passphrase (first run) |
 | 8 | macOS settings | `defaults` | FR-10, CR-12, CR-16 | No |
@@ -193,9 +193,10 @@ Rules (FR-14):
 - Check mode is on when `CHECK_MODE` is set to anything other than empty or `0`, so a mistyped value errs toward changing nothing.
 - A wrong argument count, a name that is not a defined function, an unknown option, or `--passthrough` among the six fixed arguments is itself a `FAIL`, checked before anything runs, including in check mode. `[args...]` are never read as options.
 
-Three documented exceptions keep the same contract but change the output:
+Four documented exceptions keep the same contract but change the output:
 
 - **Homebrew** (CR-10, ADR-0005): the whole Brewfile is one item. Check is `brew bundle check`; apply is `brew bundle`, run with `--passthrough` so its output reaches the terminal unmodified; verify is `brew bundle check` again. `brew bundle check` updates Homebrew and its package data first, as `brew bundle` does. A normal run lets it, so the check sees new releases; `--check` sets `HOMEBREW_NO_AUTO_UPDATE=1`, so its `DIFF` can miss a release Homebrew has not fetched yet. Every `brew bundle` command runs with `HOMEBREW_BUNDLE_INSTALL_CLEANUP`, `HOMEBREW_BUNDLE_FORCE_INSTALL_CLEANUP` and `HOMEBREW_BUNDLE_NO_UPGRADE` cleared (FR-14.2, CR-11).
+- **mise** (CR-28, ADR-0011): the whole mise config is one item. Check is `mise install --dry-run-code`, with `mise upgrade --dry-run-code` added under `--upgrade`; apply is `mise install`, then `mise upgrade --no-prune` under `--upgrade`, run with `--passthrough` so mise's output reaches the terminal unmodified; verify is the check again. Every mise call runs from `/`, with `MISE_GLOBAL_CONFIG_FILE` set to the repo's mise config, `MISE_YES=1` and `MISE_UPGRADE_AUTO_PRUNE=false`. A run therefore reads only the repo's config, never waits for an answer from mise, and never removes a runtime version.
 - **macOS settings** (§8.5 compact form, ADR-0006): one dot-padded line per intent, with current and desired values. The `defaults` module formats that message; the status is still `OK`, `CHANGED`, `DIFF` or `FAIL`.
 - **Manual stops**: `lib/prompt.zsh` offers `ask <subject> <message> <validator>` (print `ACTION`, read one typed line into `$REPLY`, and ask again after a `WARN` when the answer is empty or the validator refuses it; return 2 without reading when stdin is not a terminal; ADR-0010), `wait_for_user <message>` (print `ACTION`, wait for Enter) and `bail <message>` (print `ACTION`, return 2). In `--check` mode, stops are reported as `DIFF` and never wait.
 
@@ -227,12 +228,12 @@ log_color_on <fd>                      # 0 when lines on fd are colored; prints 
 - **Line anatomy:** `HH:MM:SS  STATUS   [module]  subject: message`. STATUS is padded to 7 columns and `[module]` to 16, each followed by two spaces; a longer module name is never truncated. The time comes from zsh's `strftime` (the `zsh/datetime` module), so no `date` process is spawned per line.
 - **Current module:** `LOG_MODULE`, default `provision`. `log_start` sets it; lines outside any module, such as the run summary, set it directly.
 - **Misuse:** an unknown status or a wrong argument count prints one `FAIL`, counts as failed, and returns 1.
-- **Color** (FR-15.7): enabled per stream only if that stream is a terminal and `NO_COLOR` is unset or empty. Color covers the whole line; headers are bold. When `log_color_on 1` says color is off, the `brew` module also exports `HOMEBREW_NO_COLOR=1` (DEC-28).
+- **Color** (FR-15.7): enabled per stream only if that stream is a terminal and `NO_COLOR` is unset or empty. Color covers the whole line; headers are bold. When `log_color_on 1` says color is off, the `brew` module also exports `HOMEBREW_NO_COLOR=1` (DEC-28), and the `runtimes` module runs mise with `MISE_COLOR=false` (ADR-0011).
 - - **Counters:** `LOG_COUNTS`, keyed `module:counter` (`ok`, `changed`, `would_change`, `failed`); `log_start` zeroes the module's counters. Module finish lines and the run summary read the same array, so they cannot disagree.
 - **Secrets:** no secret is ever passed to `log`. Passphrase prompts use non-echoing input (FR-15.8).
 - **Usage text** is an exception: `bin/provision` prints it directly, to stdout for `--help` and to stderr after the `FAIL` line for a usage error. It is help, not run output.
 - **Test-runner output** is another exception: `scripts/check` passes ShellSpec's report through unmodified, between its own `log` lines, because only that report can name a failing example. It is a developer tool's output, not run output.
-- **Homebrew's output** is the third exception: the `brew` module's apply runs through `converge --passthrough` (§6), so Homebrew's progress and its own password prompt reach the terminal unmodified (CR-10, ADR-0005).
+- **Homebrew's and mise's output** is the third exception: the `brew` and `runtimes` modules run their applies through `converge --passthrough` (§6). Homebrew's progress and its own password prompt, and mise's install and upgrade progress, reach the terminal unmodified (CR-10, ADR-0005; CR-28, ADR-0011).
 - **No log files** (FR-15.2). Users who want a record can pipe through `tee`.
 
 ## 8. Configuration and state
@@ -266,6 +267,7 @@ Preflight asks for the admin password once (`sudo -v`). A background loop refres
 | 0008 | Admin privileges for the whole run | Accepted |
 | 0009 | Logging library structure | Accepted |
 | 0010 | Per-machine inputs: the `.env` format and the prompt | Accepted |
+| 0011 | Runtimes through mise | Accepted |
 
 ## 11. Charter decision log
 
@@ -469,3 +471,4 @@ Example of a function body:
 | 1.8 | 2026-12-07 | §6: `converge --passthrough`; its outcome rows and misuse rule; the Homebrew exception names it. §7: Homebrew's output listed as an exception (issue 44). |
 | 1.8 | 2026-12-07 | §5: the Homebrew environment set by the `brew` stage is shared state. §7: `log_color_on` (issue 46). |
 | 1.9 | 2026-12-07 | §4: the Brewfile pointer ends the summary of a run that exits 0, in both modes (sprint 4, D4; issue 48). |
+| 1.10 | 2026-12-07 | §4: the runtimes row cites CR-28 and ADR-0011. §6: mise joins the documented exceptions. §7: mise's output joins Homebrew's exception; `MISE_COLOR` follows our color. §10: ADR-0011 added (sprint 5, issue 54). |
