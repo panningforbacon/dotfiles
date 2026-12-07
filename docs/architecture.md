@@ -147,7 +147,7 @@ The first line is replaced by the second in `--check` mode (FR-16.1). The third 
 
 - Each module is `modules/<name>.zsh` and defines one public function, `mod_<name>_run`, which returns 0 (completed), 1 (failed) or 2 (bail-out).
 - Modules **never print directly**; every line goes through `lib/log.zsh`.
-- Modules **never call each other**. They share state only through variables set by earlier stages: `DOTFILES_DIR`, `CHECK_MODE`, `UPGRADE_MODE`, and `INPUTS`, the associative array of per-machine values that `inputs` loads from `.env`. `INPUTS` is never exported, and no later stage reads `.env` itself (ADR-0010).
+- Modules **never call each other**. They share state only through variables set by earlier stages: `DOTFILES_DIR`, `CHECK_MODE`, `UPGRADE_MODE`, and `INPUTS`, the associative array of per-machine values that `inputs` loads from `.env`. `INPUTS` is never exported, and no later stage reads `.env` itself (ADR-0010). The `brew` stage also sets the environment of every later stage: it evaluates `brew shellenv` for the run's own process, which puts Homebrew on `PATH` and exports the `HOMEBREW_` variables, and it exports `HOMEBREW_NO_COLOR` when color is off (sprint 4, D2; DEC-28).
 - Every system change happens inside an **apply** function passed to `converge` (§6). This is what makes `--check` safe by construction.
 - Modules read their data files directly. They do not interpret each other's data.
 
@@ -202,12 +202,13 @@ Three documented exceptions keep the same contract but change the output:
 
 ## 7. Logging implementation
 
-`lib/log.zsh` is the only code that writes to the terminal (FR-15.4, ADR-0009). It exposes three functions:
+`lib/log.zsh` is the only code that writes to the terminal (FR-15.4, ADR-0009). It exposes four functions:
 
 ```zsh
 log_start <module>                     # ▶ header; sets the current module
 log <STATUS> <subject> <message>       # every other line; an empty subject prints the message alone
 log_finish                             # ■ header with this module's counts
+log_color_on <fd>                      # 0 when lines on fd are colored; prints nothing
 ```
 
 - **Status table.** One associative array maps each status to its stream, color and counter. Adding a status means adding one row. An unknown status is itself a `FAIL`, so typos fail loudly.
@@ -225,8 +226,8 @@ log_finish                             # ■ header with this module's counts
 - **Line anatomy:** `HH:MM:SS  STATUS   [module]  subject: message`. STATUS is padded to 7 columns and `[module]` to 16, each followed by two spaces; a longer module name is never truncated. The time comes from zsh's `strftime` (the `zsh/datetime` module), so no `date` process is spawned per line.
 - **Current module:** `LOG_MODULE`, default `provision`. `log_start` sets it; lines outside any module, such as the run summary, set it directly.
 - **Misuse:** an unknown status or a wrong argument count prints one `FAIL`, counts as failed, and returns 1.
-- **Color** (FR-15.7): enabled per stream only if that stream is a terminal and `NO_COLOR` is unset or empty. Color covers the whole line; headers are bold. When color is off, the `brew` module also exports `HOMEBREW_NO_COLOR=1` (DEC-28).
-- **Counters:** `LOG_COUNTS`, keyed `module:counter` (`ok`, `changed`, `would_change`, `failed`); `log_start` zeroes the module's counters. Module finish lines and the run summary read the same array, so they cannot disagree.
+- **Color** (FR-15.7): enabled per stream only if that stream is a terminal and `NO_COLOR` is unset or empty. Color covers the whole line; headers are bold. When `log_color_on 1` says color is off, the `brew` module also exports `HOMEBREW_NO_COLOR=1` (DEC-28).
+- - **Counters:** `LOG_COUNTS`, keyed `module:counter` (`ok`, `changed`, `would_change`, `failed`); `log_start` zeroes the module's counters. Module finish lines and the run summary read the same array, so they cannot disagree.
 - **Secrets:** no secret is ever passed to `log`. Passphrase prompts use non-echoing input (FR-15.8).
 - **Usage text** is an exception: `bin/provision` prints it directly, to stdout for `--help` and to stderr after the `FAIL` line for a usage error. It is help, not run output.
 - **Test-runner output** is another exception: `scripts/check` passes ShellSpec's report through unmodified, between its own `log` lines, because only that report can name a failing example. It is a developer tool's output, not run output.
@@ -465,3 +466,4 @@ Example of a function body:
 | 1.6 | 2026-12-06 | Requirements now PRD v1.6. §2: v1.6 change-request file; `lib/prompt.zsh` also takes typed answers. §5: `INPUTS` is the shared state from `inputs`, in place of "the `.env` values". §6: `ask` joins the manual-stop helpers. §10: ADR-0010 added (sprint 3, issue 1). |
 | 1.7 | 2026-12-07 | §2: `.gitignore` also lists `.env.tmp` (issue 37). |
 | 1.8 | 2026-12-07 | §6: `converge --passthrough`; its outcome rows and misuse rule; the Homebrew exception names it. §7: Homebrew's output listed as an exception (issue 44). |
+| 1.8 | 2026-12-07 | §5: the Homebrew environment set by the `brew` stage is shared state. §7: `log_color_on` (issue 46). |
