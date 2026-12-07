@@ -156,7 +156,7 @@ The first line is replaced by the second in `--check` mode (FR-16.1). The third 
 Every managed item goes through one helper:
 
 ```zsh
-converge <subject> <desired> <remedy> <check_fn> <apply_fn> <verify_fn> [args...]
+converge [--passthrough] <subject> <desired> <remedy> <check_fn> <apply_fn> <verify_fn> [args...]
 ```
 
 `desired` is the state the read-back must find, for example `present`. `remedy` is what the user should do after a `FAIL`, for example `move the file aside, then re-run`. Both appear only in `FAIL` lines.
@@ -169,6 +169,8 @@ converge <subject> <desired> <remedy> <check_fn> <apply_fn> <verify_fn> [args...
 
 Each function runs in a subshell, receives `args`, and has its stdout and stderr captured and joined into one line, so nothing reaches the terminal except through `log`. A function therefore cannot pass state to the next one except through `args`. An apply that fails without printing anything is reported as `<apply_fn> exited <n>`.
 
+With `--passthrough`, apply is the exception: it still runs in a subshell, but with the terminal as its stdin, stdout and stderr, and nothing of it is captured. Check and verify are captured as above. The option is only valid as the first argument.
+
 Each item produces **exactly one line** (CR-18):
 
 | Outcome | Line | Counter |
@@ -176,8 +178,9 @@ Each item produces **exactly one line** (CR-18):
 | check returns 0 | `OK  subject: already <state> — skipping` | ok |
 | check ≠ 0, `--check` mode | `DIFF  subject: <observed> — would change` | would change |
 | check ≠ 0, apply and verify succeed | `CHANGED  subject: <result> — verified` | changed |
+| check ≠ 0, `--passthrough` apply and verify succeed | `CHANGED  subject: applied — verified` | changed |
 | apply ≠ 0 | `FAIL  subject: <what failed> — <remedy>` | failed |
-| verify ≠ 0 | `FAIL  subject: expected <desired>, found <observed> — <remedy>` | failed |
+| `--passthrough` apply ≠ 0 | `FAIL  subject: <apply_fn> exited <n>, see its output above — <remedy>` | failed || verify ≠ 0 | `FAIL  subject: expected <desired>, found <observed> — <remedy>` | failed |
 
 Rules (FR-14):
 
@@ -187,11 +190,11 @@ Rules (FR-14):
 - `CHANGED` is only printed after the read-back confirms the effect. A command that succeeded but had no effect is a `FAIL` (FR-10.2, M4).
 - `converge` returns 0 for `OK`, `DIFF` and `CHANGED`, and 1 for `FAIL`. Whether to continue with the next item is the module's decision.
 - Check mode is on when `CHECK_MODE` is set to anything other than empty or `0`, so a mistyped value errs toward changing nothing.
-- A wrong argument count or a name that is not a defined function is itself a `FAIL`, checked before anything runs, including in check mode.
+- A wrong argument count, a name that is not a defined function, an unknown option, or `--passthrough` among the six fixed arguments is itself a `FAIL`, checked before anything runs, including in check mode. `[args...]` are never read as options.
 
 Three documented exceptions keep the same contract but change the output:
 
-- **Homebrew** (CR-10, ADR-0005): the whole Brewfile is one item. Check is `brew bundle check`; apply is `brew bundle`, whose output passes through unmodified; verify is `brew bundle check` again. Because Homebrew upgrades by default (CR-11), check fails whenever anything is outdated.
+- **Homebrew** (CR-10, ADR-0005): the whole Brewfile is one item. Check is `brew bundle check`; apply is `brew bundle`, run with `--passthrough` so its output reaches the terminal unmodified; verify is `brew bundle check` again.
 - **macOS settings** (§8.5 compact form, ADR-0006): one dot-padded line per intent, with current and desired values. The `defaults` module formats that message; the status is still `OK`, `CHANGED`, `DIFF` or `FAIL`.
 - **Manual stops**: `lib/prompt.zsh` offers `ask <subject> <message> <validator>` (print `ACTION`, read one typed line into `$REPLY`, and ask again after a `WARN` when the answer is empty or the validator refuses it; return 2 without reading when stdin is not a terminal; ADR-0010), `wait_for_user <message>` (print `ACTION`, wait for Enter) and `bail <message>` (print `ACTION`, return 2). In `--check` mode, stops are reported as `DIFF` and never wait.
 
@@ -226,7 +229,8 @@ log_finish                             # ■ header with this module's counts
 - **Counters:** `LOG_COUNTS`, keyed `module:counter` (`ok`, `changed`, `would_change`, `failed`); `log_start` zeroes the module's counters. Module finish lines and the run summary read the same array, so they cannot disagree.
 - **Secrets:** no secret is ever passed to `log`. Passphrase prompts use non-echoing input (FR-15.8).
 - **Usage text** is an exception: `bin/provision` prints it directly, to stdout for `--help` and to stderr after the `FAIL` line for a usage error. It is help, not run output.
-- **Test-runner output** is the other exception: `scripts/check` passes ShellSpec's report through unmodified, between its own `log` lines, because only that report can name a failing example. It is a developer tool's output, not run output.
+- **Test-runner output** is another exception: `scripts/check` passes ShellSpec's report through unmodified, between its own `log` lines, because only that report can name a failing example. It is a developer tool's output, not run output.
+- **Homebrew's output** is the third exception: the `brew` module's apply runs through `converge --passthrough` (§6), so Homebrew's progress and its own password prompt reach the terminal unmodified (CR-10, ADR-0005).
 - **No log files** (FR-15.2). Users who want a record can pipe through `tee`.
 
 ## 8. Configuration and state
@@ -460,3 +464,4 @@ Example of a function body:
 | 1.5 | 2026-12-06 | Requirements now PRD v1.5. §2: v1.5 change-request file. §4: root stages run before the first non-fast-path `brew` command; Homebrew's prompt makes six expected stops (CR-20, spike S-2). §7: `log_start <module>`, no item count (CR-22). §9: the ticket lasts until Homebrew resets it. §11: DEC-37 added; DEC-9 superseded. |
 | 1.6 | 2026-12-06 | Requirements now PRD v1.6. §2: v1.6 change-request file; `lib/prompt.zsh` also takes typed answers. §5: `INPUTS` is the shared state from `inputs`, in place of "the `.env` values". §6: `ask` joins the manual-stop helpers. §10: ADR-0010 added (sprint 3, issue 1). |
 | 1.7 | 2026-12-07 | §2: `.gitignore` also lists `.env.tmp` (issue 37). |
+| 1.8 | 2026-12-07 | §6: `converge --passthrough`; its outcome rows and misuse rule; the Homebrew exception names it. §7: Homebrew's output listed as an exception (issue 44). |
