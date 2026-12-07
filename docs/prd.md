@@ -2,7 +2,7 @@
 
 |  |  |
 | --- | --- |
-| **Status** | v1.5 — **Approved**: change requests CR-19 to CR-23 merged, 2026-12-06; Ready for development |
+| **Status** | v1.6 — **Approved**: change requests CR-24 to CR-26 merged, 2026-12-06; Ready for development |
 | **Stakeholder / sole user** | Repo owner |
 | **Product owner** | Claude (mock PO exercise) |
 | **Last updated** | 2026-12-06 |
@@ -104,9 +104,9 @@ The run stops before making any changes if a preflight check fails. Exception: t
 - **FR-3.1 (MUST)** Per-machine, non-secret settings live in a `.env` file at the repo root. It is listed in `.gitignore`. A committed `.env.example` documents every key with a comment. Keys:
   - `COMPUTER_NAME`
   - `GIT_AUTHOR_NAME`
-  - `GIT_AUTHOR_EMAIL`, defaulting to the GitHub no-reply address (FR-9.4)
+  - `GIT_AUTHOR_EMAIL`, which must be a GitHub no-reply address (`ID+USERNAME@users.noreply.github.com`, FR-9.4, NFR-3)
 - **FR-3.2 (MUST)** On any run, prompt in a **single** stop for every key that is missing or empty in `.env`, and write the answers to `.env`. If all keys are present, do not prompt.
-- **FR-3.3 (MUST)** Apply the computer name to all of the machine's name identifiers (computer name, local hostname, hostname).
+- **FR-3.3 (MUST)** Apply the computer name to all of the machine's name identifiers. The computer name is used as written. The local hostname and the hostname are derived from it: spaces become hyphens, every other character outside ASCII letters, digits and hyphens is dropped, and leading and trailing hyphens are dropped. A name that derives to an empty hostname is refused at the prompt.
 - **FR-3.4 (MUST)** Editing a value in `.env` and re-running applies the new value (e.g., renames the machine). `.env` is the source of truth for these settings, as the repo is for everything else.
 - **FR-3.5 (MUST)** `.env` never holds secrets. The only secret in v1, the SSH key passphrase, lives in the macOS Keychain (FR-9.5).
 
@@ -166,7 +166,7 @@ One owner per layer avoids two copies of each Python version and ambiguity about
 - **FR-9.3 (MUST)** Register the machine's public key with GitHub as **both** an authentication key and a signing key. Skip registration if the key is already registered.
 - **FR-9.4 (MUST)** Configure git with:
   - the author name from FR-3;
-  - the author email defaulting to GitHub's no-reply address (`ID+USERNAME@users.noreply.github.com`);
+  - the author email from FR-3 (`GIT_AUTHOR_EMAIL`, a GitHub no-reply address);
   - SSH commit signing turned on for all commits.
 - **FR-9.5 (MUST)** The SSH key is protected by a passphrase entered by the user at generation (one manual stop, first run only). The passphrase is stored in the macOS Keychain so it is never requested again for normal use. *(Resolves OQ-2.)*
 
@@ -518,3 +518,4 @@ No open questions remain.
 | 1.3 | 2026-09-27 | Stakeholder sign-off recorded. No content changes. |
 | 1.4 | 2026-09-29 | Merged change requests CR-1 to CR-18 from chartering (`docs/prd-v1.4-change-requests.md`; CR-3 withdrawn). Supported versions 26/27 in two tiers; single-Mac testing and release wipe; check mode (FR-16); Brewfile notes replace the checklist; Homebrew upgrades every run; zsh gate replaces shellcheck; removed FR-2.4, FR-2.5, FR-4, FR-11, FR-12.1, FR-13.2; slimmer templates (FR-8.6); clone-based bootstrap; six §8.4 rows removed; reduced §8.5 vocabulary. |
 | 1.5 | 2026-12-06 | Merged change requests CR-19 to CR-23 (`docs/prd-v1.5-change-requests.md`). §8.5: phrasing rule for checks that are not managed items (CR-19); the start header has no item count (CR-22). FR-2.3: our code asks for the admin password once, and Homebrew may ask again for a package installer that needs root (CR-20, spike S-2). M3 excludes the admin password prompt (CR-21). D3 no longer ties the Mac to the verified tier (CR-23). |
+| 1.6 | 2026-12-06 | Merged change requests CR-24 to CR-26 (`docs/prd-v1.6-change-requests.md`). FR-3.3: the local hostname and the hostname are derived from the computer name (CR-24). FR-3.1 and FR-9.4: `GIT_AUTHOR_EMAIL` must be a GitHub no-reply address and has no default (CR-25, CR-26). |
