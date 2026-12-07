@@ -12,9 +12,10 @@
 # summary.
 #
 # at run: sets NO_UNSET and PIPE_FAIL, defines the globals, sources
-#   lib/log.zsh, lib/converge.zsh and lib/sudo.zsh, sets the exit and
-#   Ctrl-C traps, defines the functions, then calls provision_main "$@" on
-#   the last line. Modules are sourced later, inside _provision_load_modules.
+#   lib/log.zsh, lib/converge.zsh, lib/sudo.zsh and lib/prompt.zsh, sets
+#   the exit and Ctrl-C traps, defines the functions, then calls
+#   provision_main "$@" on the last line. Modules are sourced later, inside
+#   _provision_load_modules.
 # calls:
 #   provision_main
 #   ├── _provision_usage
@@ -63,6 +64,7 @@ typeset -g _PROVISION_STOPPED_AT=''
 source $DOTFILES_DIR/lib/log.zsh
 source $DOTFILES_DIR/lib/converge.zsh
 source $DOTFILES_DIR/lib/sudo.zsh
+source $DOTFILES_DIR/lib/prompt.zsh
 
 # Stop the sudo keep-alive whenever the run ends.
 # These traps must be set here, at the top level of the script. A trap set
