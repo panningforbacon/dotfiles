@@ -76,7 +76,7 @@ Candidate stories:
 
 ### Sprint 5 — Runtimes
 
-**Goal:** `node` and `python3` resolve to the mise-managed defaults in a new shell, and uv never downloads its own Python.
+**Goal:** mise installs every declared runtime and resolves the defaults for the run; the uv config forbids uv's own Python downloads. The new-shell check is sprint 6 (sprint 5, D1).
 
 Candidate stories:
 - mise global config with Node 22, 24, 26 and Python 3.12, 3.14, plus defaults (FR-7.1–7.3).
@@ -90,6 +90,7 @@ Candidate stories:
 Candidate stories:
 - Linking engine per ADR-0007 (FR-8.2, FR-8.3).
 - `.zshrc` and `.zprofile` with their required blocks, including `brew shellenv` in `.zprofile` (FR-8.1, FR-6.3, CR-14)
+- A new shell resolves `node` and `python3` to the mise defaults, and `uv` reads the linked config (FR-7.3, FR-7.4; sprint 5, D1).
 - Header-only files for antidote, starship, Ghostty and Neovim (FR-8.5, CR-14).
 
 ### Sprint 7 — Git, SSH and GitHub
@@ -145,3 +146,4 @@ Candidate stories:
 | 1.1 | 2026-12-06 | Scope is PRD v1.5. The macOS 27 prerequisite is replaced by DEC-37; sprint 8 gains the upgrade and the repeat verification. Sprint 2 goal follows CR-20. |
 | 1.2 | 2026-12-06 | Scope is PRD v1.6 (CR-24 to CR-26, sprint 3 issue 1). |
 | 1.3 | 2026-12-07 | Sprint 4 decision D2: `brew shellenv` in `.zprofile` moves to sprint 6; the sprint 4 goal reads "usable by the run". |
+| 1.4 | 2026-12-07 | Sprint 5 decision D1: the new-shell check for `node` and `python3` moves to sprint 6; the sprint 5 goal reads "for the run". |
