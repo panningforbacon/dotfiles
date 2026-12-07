@@ -55,6 +55,7 @@ Refs #7
 - **Types:** `feat` (new behavior), `fix`, `docs`, `test`, `refactor`, `chore`, `spike`.
 - **Scope:** the module or library, e.g. `log`, `converge`, `preflight`, `bootstrap`.
 - **Example:** `feat(log): add compact settings line with dot-padding`
+- **No attribution lines,** such as `Co-Authored-By`, in commit messages or pull request descriptions.
 
 Branch commits follow this format too, but only the **pull request title** survives on `main`: squash merging replaces your commits with one commit titled after the PR (§4, step 5).
 
@@ -72,7 +73,7 @@ No automation: every step below is done in the GitHub web page or with plain `gi
 | 4 | Terminal | **Push.** `git push -u origin 7-logging-library` | A yellow "Compare & pull request" banner on the repo page |
 | 5 | Repo page | **Open a pull request.** Click the banner. **Title in commit format (§3)**, because it becomes the commit subject on `main`, e.g. `feat(log): add table-driven logging library`. Description: what changed, how you tested it, and a final line `Closes #7`. | The PR appears in the issue's side panel under **Development** |
 | 6 | PR page | **Review.** Read the diff in the **Files changed** tab against §5's checklist. Tick the issue's acceptance-criteria checkboxes as you confirm each one. | Checkbox progress on the issue (for example "4 of 6") |
-| 7 | PR page | **Merge.** Click **Squash and merge**, check that the proposed commit subject matches §3, then confirm. | The PR shows as merged; the remote branch is deleted; **issue #7 closes automatically**; the milestone's progress bar moves |
+| 7 | PR page | **Merge.** Do not merge while a box in the description's live-sequence checklist is unticked (§5.3). Click **Squash and merge**, check that the proposed commit subject matches §3, then confirm. | The PR shows as merged; the remote branch is deleted; **issue #7 closes automatically**; the milestone's progress bar moves |
 | 8 | Terminal | **Tidy up**, only after the PR page shows **Merged**: `git switch main && git pull --prune && git branch -D 7-logging-library`. `-D` is required: a squash merge rewrites your commits into one new commit, so git cannot tell the branch was merged, and `-d` refuses or passes by accident. `--prune` removes the stale `origin/…` reference to the branch GitHub already deleted. | — |
 
 **Linking vs. closing**
@@ -92,9 +93,9 @@ No automation: every step below is done in the GitHub web page or with plain `gi
 ## 5. Code review in the development phase
 
 1. The tech lead opens a development chat and names one issue.
-2. The developer (Claude) states a short plan, then writes the code with explanations, following the Project's `docs/` as the source of truth. The developer flags any conflict with an ADR instead of silently deviating.
-3. The tech lead creates the branch, applies the code, runs `scripts/check` and the live sequence (§1), and commits.
-4. The tech lead opens a pull request (§4) and reviews its diff on GitHub against this checklist:
+2. The developer (Claude) replies in the session-start format (§5.1) and waits. After the tech lead answers, the developer writes the code with explanations, following the Project's `docs/` as the source of truth. A conflict with a doc is raised as a decision in that reply, never worked around.
+3. The developer delivers the code in the delivery format (§5.2). The tech lead follows its procedure: creates the branch, places the files, runs `scripts/check` and the live sequence (§1), commits and pushes. What happens after the live sequence is in §5.3.
+4. The tech lead opens a pull request (§4) with the title and description from §5.3, and reviews its diff on GitHub against this checklist:
    - Does it do only what the issue asks? No scope creep.
    - Does every system change sit inside an apply function (architecture §5)?
    - Do scripts use `#!/bin/zsh -f`, and do functions start with `emulate -L zsh` (ADR-0002)?
@@ -102,7 +103,50 @@ No automation: every step below is done in the GitHub web page or with plain `gi
    - Is every output line produced through `log` (ADR-0009)?
    - Do comments explain *why*, not *what*?
 5. Findings go back to the developer chat. The tech lead merges when the checklist and the DoD pass.
-6. **After merging,** the tech lead uploads changed `docs/` files to the Project, so the next development chat sees current decisions.
+6. **After merging,** the tech lead uploads changed `docs/` files to the Project, so the next development chat sees current decisions. If §5.1 to §5.3 changed, the tech lead also copies them again into the Project instructions, whose copy is tagged with the version of this file it came from.
+
+### 5.1 The first reply in an issue session
+
+Before replying, the developer searches for every file the issue touches or depends on. The first reply has the parts below, in this order, and then stops. No code is written until the tech lead answers.
+
+**In plain terms.** What the change does and how it works. No requirement IDs and no zsh, at most about 150 words. For a story, preferably a numbered walk-through of what the user sees during a run. If research found a blocker, one line says so.
+
+1. **Evidence.** One bullet per source the plan rests on:
+   - each repo file read, marked *complete*, *rebuilt* or *partial*. A file may be rebuilt from search chunks only when the chunks overlap with no gap. A partial file is named, with a request to paste it;
+   - each doc section and requirement ID the plan relies on;
+   - each fact checked in the container, with its result.
+2. **Plan against the code.** One bullet per file: new or changed, which functions, and why, with requirement IDs. Then what is tested in the container and what only on the Mac. For a chore this part is the plan against the docs; for a spike, the probe plan. If decision 1 is a blocker, this part reads "Depends on decision 1."
+3. **Decisions.** Numbered, so the tech lead can answer "1 A, 2 B". Each has the question, why it blocks the work, the options and a recommendation. A blocker is decision 1. If there are none, this part says "None." More than five decisions means the issue is too big, and the developer proposes a split.
+4. **Not in this issue.** Optional. Anything found that the issue does not cover, as suggested follow-up issues.
+
+The reply waits for the tech lead's answer, even when the decisions are "None."
+
+### 5.2 The delivery reply
+
+After the tech lead answers, the developer writes and verifies the code, then replies with the parts below, in this order.
+
+1. **Delivered.** One line per file: its repo path, new or changed, and what changed. The complete files are attached.
+2. **Verified here.** What ran in the container and its result. Which files were rebuilt from search chunks. What can be tested only on the Mac.
+3. **Procedure.** One numbered list for the tech lead to run top to bottom, with exact commands for every step that depends on the issue:
+   1. Create the branch: `git switch -c <issue-number>-<short-slug>` (§2).
+   2. Place each attached file at its repo path.
+   3. Review `git diff` for every rebuilt file. A changed line outside the planned change means the rebuild was wrong: stop and report it.
+   4. Run `scripts/check`.
+   5. Run the live sequence: `bin/provision --check`, `bin/provision`, a second `bin/provision`, and any check particular to the issue, each with its expected result.
+   6. For each commit: `git add <paths>`, then `git diff --cached --stat` to confirm what is staged, then `git commit` with the message from part 4.
+   7. `git push -u origin <branch>`.
+4. **Commit messages.** One per logical change, in §3 format. A doc change labelled *this PR* in part 5 is its own `docs(...)` commit.
+5. **Doc diffs.** Only if a doc needs changing. Each diff is labelled:
+   - *this PR*: a correction to an ADR or `docs/architecture.md` that the change makes necessary;
+   - *separate*: a change request or a new ADR, which goes through §6.
+6. **Not in this issue.** Optional, as in §5.1.
+
+The reply ends by asking for the live results. The pull request title and description come after them (§5.3). Review, merge and tidy-up follow §4.
+
+### 5.3 After the live sequence
+
+- **It passed.** The tech lead reports the results. The developer replies with the pull request title, in §3 format, and its description: what changed; how it was tested; the live sequence as a checklist, filled in from the reported results; related docs, if any; and `Closes #n` as the last line. The tech lead opens the pull request (§4, step 5).
+- **It failed.** The tech lead pastes the output. The developer sends the changed files and a `fix(...)` commit message for the same branch. The tech lead runs the whole live sequence again. If the fix changes the plan, the developer first raises it as decisions in the §5.1 format.
 
 ## 6. How changes flow
 
@@ -131,3 +175,4 @@ If a development chat discovers that a requirement is wrong or impossible, it st
 | 1.1 | 2026-09-30 | Squash-merge consequences: branch cleanup uses `pull --prune` and `branch -D` after checking the PR is merged; one-time repo settings (squash only, auto-delete branches, squash message from PR title and description); PR titles use commit format. |
 | 1.2 | 2026-09-30 | §6: an accepted ADR may be edited to record a decision it marked pending, with a changelog row (spike S-6). |
 | 1.3 | 2026-12-06 | §6: an accepted ADR may also be edited to follow an approved CR that leaves its decision standing, or to correct an error (sprint 2 planning, D4). |
+| 1.4 | 2026-12-06 | §5.1 to §5.3 added: the first reply in an issue session, the delivery reply, and what follows the live sequence. §5 steps 2, 3, 4 and 6 point to them. §3: no attribution lines. §4 step 7: no merge while a live-sequence box is unticked. |
