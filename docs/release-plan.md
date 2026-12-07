@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Scope** | PRD v1.5 |
+| **Scope** | PRD v1.6 |
 
 ## How to read this plan
 
@@ -144,3 +144,4 @@ Candidate stories:
 | 1.0 | 2026-09-28 | No content changes; version aligned with the charter. |
 | 0.2 | 2026-09-28 | Applied CR-12 to CR-18: 10 sprints; spikes S-3 and S-5 cancelled; E10 removed; E4 renamed. |
 | 1.1 | 2026-12-06 | Scope is PRD v1.5. The macOS 27 prerequisite is replaced by DEC-37; sprint 8 gains the upgrade and the repeat verification. Sprint 2 goal follows CR-20. |
+| 1.2 | 2026-12-06 | Scope is PRD v1.6 (CR-24 to CR-26, sprint 3 issue 1). |
