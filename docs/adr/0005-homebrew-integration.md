@@ -5,7 +5,7 @@
 | **Status** | Accepted — PO override of the tech lead's recommendation (custom manifest, per-item install) |
 | **Date** | 2026-09-28 |
 | **Deciders** | PO |
-| **Related** | DEC-16R, DEC-20R, DEC-21R, DEC-28, Q16; FR-6, FR-12, FR-13, FR-15.4; CR-8, CR-10, CR-11, CR-17 |
+| **Related** | DEC-16R, DEC-20R, DEC-21R, DEC-28, Q16; FR-6, FR-12, FR-13, FR-15.4; CR-8, CR-10, CR-11, CR-17, CR-27 |
 
 ## Context
 
@@ -18,7 +18,7 @@ The PO reviews and edits the package list often and prefers Homebrew's standard 
 
 ## Decision
 
-- **Manifest:** a `Brewfile` at the repo root. Post-run setup notes are comments next to their entries. A header comment holds the manual reminders not tied to a package, including signing in to iCloud (CR-17). The run ends with one `NOTE` line pointing to the file (CR-8).
+- **Manifest:** a `Brewfile` at the repo root. Post-run setup notes are comments next to their entries. A header comment holds the manual reminders not tied to a package, including signing in to iCloud (CR-17). A run that exits 0 ends with one `NOTE` line pointing to the file (CR-8, CR-27).
 - **Behavior:** Homebrew's defaults, **upgrades included** (Q16, CR-11).
 - **Logging:** the `brew` module wraps Homebrew in the converge contract with the whole Brewfile as **one item** (DEC-20R, CR-10):
   - check: `brew bundle check`;
@@ -48,3 +48,4 @@ The PO reviews and edits the package list often and prefers Homebrew's standard 
 | --- | --- | --- |
 | 0.1 | 2026-09-28 | Accepted during chartering (PO overrides). |
 | 0.2 | 2026-09-28 | iCloud reminder moved into the Brewfile header (CR-17). |
+| 0.3 | <merge date> | Edited under working agreements §6 to follow an approved CR that leaves the decision standing: the pointer ends a run that exits 0 (CR-27). |

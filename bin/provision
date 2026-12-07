@@ -21,15 +21,16 @@
 #   ├── _provision_usage
 #   ├── _provision_load_modules
 #   ├── _provision_run_stages
-#   ├── _provision_summary
-#   └── _provision_total
+#   ├── _provision_exit_code
+#   └── _provision_summary
 #   TRAPEXIT
 #   └── sudo_keepalive_stop
 # outside: log, sudo_keepalive_stop, and mod_<stage>_run for each stage in
 #   PROVISION_STAGES.
 # contract: provision_main returns the script's exit code: 0 no failure,
 #   1 at least one FAIL, 2 a stage returned 2, 64 unknown option. Ctrl-C
-#   exits 130.
+#   exits 130. The summary ends with the Brewfile pointer only when the
+#   exit code is 0, in normal and check mode (sprint 4, D4).
 # globals: defines DOTFILES_DIR, CHECK_MODE, UPGRADE_MODE, PROVISION_STAGES
 #   and _PROVISION_STOPPED_AT. Reads LOG_COUNTS; sets LOG_MODULE.
 
@@ -107,7 +108,7 @@ provision_main() {
 
   # Run, then summarise.
   # idiom: local -i declares integer parameters.
-  local -i stages_rc=0 crashed=0
+  local -i stages_rc=0 crashed=0 rc=0
   # idiom: { try } always { finally }. The always block runs however the try
   # block ends, including a zsh error such as an unset parameter, which
   # aborts everything up to the top level and cannot be read as a status.
@@ -126,17 +127,14 @@ provision_main() {
       LOG_MODULE=provision
       log FAIL provision 'stopped by the zsh error above — this is a bug in the script, not in your Mac'
     fi
-    _provision_summary
+    # The exit code is settled before the summary, which prints the
+    # Brewfile pointer only for exit 0. No line is logged after this call,
+    # so no later FAIL can change it.
+    _provision_exit_code $stages_rc $crashed; rc=$REPLY
+    _provision_summary $rc
   }
 
-  # Exit code.
-  _provision_total failed
-  if (( stages_rc == 2 && ! crashed )); then
-    return 2
-  elif (( stages_rc != 0 || crashed || REPLY > 0 )); then
-    return 1
-  fi
-  return 0
+  return $rc
 }
 
 # --- private -----------------------------------------------------------------
@@ -251,8 +249,26 @@ _provision_total() {
   REPLY=$total
 }
 
+# _provision_exit_code <stages status> <crashed>: the script's exit code,
+# into REPLY (architecture §3). 2 takes precedence over 1, except after a
+# zsh error, which is a bug and always exits 1.
+_provision_exit_code() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local -i stages_rc=$1 crashed=$2
+  _provision_total failed
+  if (( stages_rc == 2 && ! crashed )); then
+    REPLY=2
+  elif (( stages_rc != 0 || crashed || REPLY > 0 )); then
+    REPLY=1
+  else
+    REPLY=0
+  fi
+}
+
+# _provision_summary <exit code>
 _provision_summary() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local -i exit_code=$1
   _provision_total changed;      local -i changed=$REPLY
   _provision_total ok;           local -i ok=$REPLY
   _provision_total failed;       local -i failed=$REPLY
@@ -267,6 +283,15 @@ _provision_summary() {
   # idiom: [[ -n string ]] is true when the string is not empty.
   if [[ -n $_PROVISION_STOPPED_AT ]]; then
     log NOTE '' "stopped at $_PROVISION_STOPPED_AT — fix what it reported, then re-run"
+  fi
+  # The Brewfile pointer, last, and only after a clean run: a failed run has
+  # something to fix first (FR-13.1, FR-15.3; sprint 4, D4). The "stopped
+  # at" line only appears with exit 1 or 2, so the two never print together.
+  # idiom: ${(D)name}. The D flag rewrites a leading $HOME as ~, and only at
+  # a whole path component, so the line names the checkout that ran
+  # without the account name.
+  if (( exit_code == 0 )); then
+    log NOTE 'Per-package setup notes' "see comments in ${(D)DOTFILES_DIR}/Brewfile"
   fi
 }
 
