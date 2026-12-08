@@ -2,10 +2,10 @@
 
 |  |  |
 | --- | --- |
-| **Status** | v1.6 — **Approved**: change requests CR-24 to CR-26 merged, 2026-12-06; Ready for development |
+| **Status** | v1.7 — **Approved**: change requests CR-27 and CR-28 merged, 2026-12-08; Ready for development |
 | **Stakeholder / sole user** | Repo owner |
 | **Product owner** | Claude (mock PO exercise) |
-| **Last updated** | 2026-12-06 |
+| **Last updated** | 2026-12-08 |
 
 ---
 
@@ -194,7 +194,7 @@ One owner per layer avoids two copies of each Python version and ambiguity about
 
 ### FR-13 Manual setup notes
 
-- **FR-13.1 (MUST)** Manual setup steps are kept as comments in the `Brewfile`: per-package notes next to their entries, and a header comment for reminders not tied to a package, including signing in to iCloud. At the end of a successful run, print one `NOTE` line directing the user to these comments. At minimum the notes cover:
+- **FR-13.1 (MUST)** Manual setup steps are kept as comments in the `Brewfile`: per-package notes next to their entries, and a header comment for reminders not tied to a package, including signing in to iCloud. At the end of a run that exits 0, with or without the check option, print one `NOTE` line directing the user to these comments. At minimum the notes cover:
   - grant Accessibility to Rectangle;
   - grant Accessibility and Screen Recording to Bartender, and enter its license;
   - complete Docker Desktop's first launch;
@@ -213,8 +213,8 @@ One owner per layer avoids two copies of each Python version and ambiguity about
 
 - **FR-15.1 (MUST)** On any failure, exit gracefully with a non-zero status and a `FAIL` line naming the failed step and the likely remedy. The user fixes the cause and re-runs; no separate resume mechanism is required.
 - **FR-15.2 (MUST)** Output goes to the terminal only. No log files are written.
-- **FR-15.3 (MUST)** End every run with a summary: counts of items changed, already correct, and failed; any logout notices; then the Brewfile pointer (FR-13.1).
-- **FR-15.4 (MUST)** Every line follows the anatomy, status vocabulary and phrasing rules in §8.5. Exception: output from Homebrew commands (the Homebrew installer and `brew bundle`) passes through unmodified between the `brew` module's start and finish headers. The module reports the Brewfile as a single item.
+- **FR-15.3 (MUST)** End every run with a summary: counts of items changed, already correct, and failed; any logout notices; then, if the run exits 0, the Brewfile pointer (FR-13.1).
+- **FR-15.4 (MUST)** Every line follows the anatomy, status vocabulary and phrasing rules in §8.5. Exception: output from Homebrew commands (the Homebrew installer and `brew bundle`) and from mise's install and upgrade commands passes through unmodified between their module's start and finish headers. The `brew` module reports the Brewfile as a single item, and the `runtimes` module reports the mise config as a single item.
 - **FR-15.5 (MUST)** Every module opens with a start header and closes with a finish header carrying its counts.
 - **FR-15.6 (MUST)** macOS settings use the compact one-line form in §8.5: descriptor, current value, desired value, and result.
 - **FR-15.7 (MUST)** Color follows §8.5. It is disabled when output is not a terminal or `NO_COLOR` is set.
@@ -385,7 +385,7 @@ HH:MM:SS  STATUS   [module]  subject: message
 - **Color is used only when output is a terminal (TTY) and `NO_COLOR` is unset** (the no-color.org convention). Without color, every line still reads correctly from its STATUS tag.
 - **`FAIL` lines go to stderr.** All other lines go to stdout.
 - **Secrets never appear in output.** Passphrase entry does not echo.
-- **The run ends with a summary**: totals across modules, any logout notices, then the Brewfile pointer (FR-13.1).
+- **The run ends with a summary**: totals across modules, any logout notices, then, if the run exits 0, the Brewfile pointer (FR-13.1).
 
 **macOS defaults: compact form.** Writing a setting is instant, so check, action and verification merge into **one line per setting**:
 
@@ -519,3 +519,4 @@ No open questions remain.
 | 1.4 | 2026-09-29 | Merged change requests CR-1 to CR-18 from chartering (`docs/prd-v1.4-change-requests.md`; CR-3 withdrawn). Supported versions 26/27 in two tiers; single-Mac testing and release wipe; check mode (FR-16); Brewfile notes replace the checklist; Homebrew upgrades every run; zsh gate replaces shellcheck; removed FR-2.4, FR-2.5, FR-4, FR-11, FR-12.1, FR-13.2; slimmer templates (FR-8.6); clone-based bootstrap; six §8.4 rows removed; reduced §8.5 vocabulary. |
 | 1.5 | 2026-12-06 | Merged change requests CR-19 to CR-23 (`docs/prd-v1.5-change-requests.md`). §8.5: phrasing rule for checks that are not managed items (CR-19); the start header has no item count (CR-22). FR-2.3: our code asks for the admin password once, and Homebrew may ask again for a package installer that needs root (CR-20, spike S-2). M3 excludes the admin password prompt (CR-21). D3 no longer ties the Mac to the verified tier (CR-23). |
 | 1.6 | 2026-12-06 | Merged change requests CR-24 to CR-26 (`docs/prd-v1.6-change-requests.md`). FR-3.3: the local hostname and the hostname are derived from the computer name (CR-24). FR-3.1 and FR-9.4: `GIT_AUTHOR_EMAIL` must be a GitHub no-reply address and has no default (CR-25, CR-26). |
+| 1.7 | 2026-12-08 | Merged change requests CR-27 and CR-28 (`docs/prd-v1.7-change-requests.md`). FR-13.1, FR-15.3, §8.5: the Brewfile pointer ends a run that exits 0, in normal and check mode (CR-27). FR-15.4: mise's install and upgrade output passes through, and the `runtimes` module reports the mise config as one item (CR-28). |
