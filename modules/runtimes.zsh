@@ -8,17 +8,23 @@
 # version to the config and re-running installs it. mise's own install
 # progress reaches the terminal. Nothing here needs root.
 #
+# A plain run only installs what is missing. With --upgrade, the item also
+# moves each declared version to the newest release its range allows, and
+# keeps the release it moved away from (FR-12.2, ADR-0011).
+#
 # at source: defines DOTFILES_MISE and the functions; runs nothing.
 # calls:
 #   mod_runtimes_run
-#   └── _runtimes_color
-#   passed by name to converge: _runtimes_check, _runtimes_apply and
-#   _runtimes_verify, which all run mise through _runtimes_mise
+#   ├── _runtimes_color
+#   └── _runtimes_upgrade
+#   passed by name to converge: _runtimes_check (├── _runtimes_dry_run),
+#   _runtimes_apply and _runtimes_verify, which all run mise through
+#   _runtimes_mise
 # outside: log_start, log, log_finish, log_color_on, converge.
 # contract: mod_runtimes_run returns 0 when no item failed, 1 otherwise.
 #   Helpers answer through $REPLY.
-# globals: defines and reads DOTFILES_MISE; reads DOTFILES_DIR and
-#   CHECK_MODE.
+# globals: defines and reads DOTFILES_MISE; reads DOTFILES_DIR, CHECK_MODE
+#   and UPGRADE_MODE.
 
 # The mise command: a name looked up on PATH, or a full path. The brew stage
 # puts Homebrew's mise on PATH. Tests point this at a stand-in.
@@ -60,16 +66,21 @@ mod_runtimes_run() {
   fi
 
   # Converge.
-  # The three steps get mise, the config and the color decision as
-  # arguments: they run in subshells and cannot reach this function's
-  # locals.
+  # The three steps get mise, the config, the color decision and the
+  # upgrade decision as arguments: they run in subshells and cannot reach
+  # this function's locals.
   _runtimes_color
   local color=$REPLY
+  _runtimes_upgrade
+  local upgrade=$REPLY desired=installed
+  if [[ $upgrade == on ]]; then
+    desired='installed and up to date'
+  fi
   local -i failed=0
-  converge --passthrough Runtimes installed \
+  converge --passthrough Runtimes $desired \
     'fix the cause mise reports above, then re-run' \
     _runtimes_check _runtimes_apply _runtimes_verify \
-    $mise $config $color || failed=1
+    $mise $config $color $upgrade || failed=1
 
   log_finish
   return $failed
@@ -84,6 +95,17 @@ mod_runtimes_run() {
 _runtimes_color() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   if log_color_on 1; then
+    REPLY=on
+  else
+    REPLY=off
+  fi
+}
+
+# Sets REPLY to on or off. bin/provision sets UPGRADE_MODE=1 for --upgrade.
+# Any other value leaves upgrades off, so a stray value changes nothing.
+_runtimes_upgrade() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  if [[ ${UPGRADE_MODE:-0} == 1 ]]; then
     REPLY=on
   else
     REPLY=off
@@ -114,17 +136,42 @@ _runtimes_mise() {
 }
 
 # The three converge steps. Each runs in a subshell, receives
-# <mise> <config> <color>, and prints one phrase.
+# <mise> <config> <color> <upgrade>, and prints one phrase.
 
-# mise reports on stderr: one line per missing version, or one line saying
-# every tool is installed. It exits 1 when a version is missing, and also
-# when the config cannot be read; its report says which, and the report is
-# what the DIFF or FAIL line quotes.
+# `mise install --dry-run-code` reports on stderr: one line per missing
+# version, or one line saying every tool is installed. It exits 1 when a
+# version is missing, and also when the config cannot be read; its report
+# says which, and the report is what the DIFF or FAIL line quotes.
+#
+# With --upgrade, `mise upgrade --dry-run-code` then reports on stdout one
+# line per release it would install inside a declared range, and exits 1
+# when there is one. It exits 0 when only a release outside every range is
+# newer, and when an older release is still installed beside the newest
+# one, so neither is a difference. It runs only once nothing is missing: it
+# lists missing versions too, so they would be quoted twice, and the apply
+# installs before it upgrades either way.
 _runtimes_check() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  local report
-  if report=$(_runtimes_mise "$@" install --dry-run-code 2>&1); then
+  local mise=$1 config=$2 color=$3 upgrade=$4
+  # idiom: in `a || return $?`, $? is still a's status when return runs.
+  _runtimes_dry_run $mise $config $color install --dry-run-code || return $?
+  if [[ $upgrade == on ]]; then
+    _runtimes_dry_run $mise $config $color upgrade --dry-run-code || return $?
+    print -r -- 'installed and up to date'
+  else
     print -r -- installed
+  fi
+}
+
+# _runtimes_dry_run <mise> <config> <color> <mise argument>...
+# Runs one mise dry run with its output captured. Prints nothing and returns
+# 0 when mise finds nothing to do. Otherwise prints mise's report and
+# returns its status.
+_runtimes_dry_run() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local report
+  if report=$(_runtimes_mise "$@" 2>&1); then
+    return 0
   else
     local -i rc=$?
     # idiom: ${name:-word} also covers a report that is empty.
@@ -133,11 +180,20 @@ _runtimes_check() {
   fi
 }
 
-# Installs every declared version that is missing. Output is not captured:
-# mise's progress reaches the terminal as it happens.
+# Installs every declared version that is missing. With --upgrade, it then
+# moves each declared version to the newest release its range allows.
+# Output is not captured: mise's progress reaches the terminal as it
+# happens. A failed install skips the upgrade.
+# The upgrade never passes --bump, which would cross the declared range and
+# rewrite the config. --no-prune keeps the release it moved away from, so
+# nothing that still points at it breaks (ADR-0011).
 _runtimes_apply() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  _runtimes_mise "$@" install
+  local mise=$1 config=$2 color=$3 upgrade=$4
+  _runtimes_mise $mise $config $color install || return $?
+  if [[ $upgrade == on ]]; then
+    _runtimes_mise $mise $config $color upgrade --no-prune
+  fi
 }
 
 _runtimes_verify() {
