@@ -45,7 +45,7 @@
 
 - Without `--upgrade`, the item checks only for missing versions. It is `OK` when nothing is missing, even when a newer patch exists.
 - With `--upgrade`, the check also runs `mise upgrade --dry-run-code`, which exits 1 when an installed version is older than the newest release its declared range allows *(mise 2026.12.5)*. The apply runs `mise install`, then `mise upgrade --no-prune`.
-- `mise upgrade` keeps each version inside the range the config declares *(mise 2026.12.5)*. The program never passes `--bump`, which upgrades past the range and rewrites the config *(mise 2026.12.5)*.
+- `mise upgrade` with no tool names also upgrades anything declared under `[skills]` *(mise 2026.12.5)*. The repo config declares none. A `[skills]` entry added later is upgraded by `--upgrade` too.
 
 **Pruning: the program never removes a runtime version (issue 54, decision 1; replaces sprint 5 D3).**
 
@@ -78,3 +78,4 @@
 | --- | --- | --- |
 | 1.0 | 2026-12-07 | Accepted (sprint 5, issue 54; decisions D1 and D2, and issue 54 decisions 1 and 2, which replace D3). |
 | 1.1 | 2026-12-07 | Facts confirmed by running mise 2026.12.5 on the Mac: the check's stream, a broken config, a missing config (issue 56). |
+| 1.2 | 2026-12-08 | Edited under working agreements §6 to correct an omission: `mise upgrade` also covers `[skills]` (issue 57). |
