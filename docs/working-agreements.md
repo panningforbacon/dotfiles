@@ -16,7 +16,7 @@ A story is done when all of the following hold. Spikes and chores use the items 
   1. `bin/provision --check` changes nothing and reports the expected `DIFF` lines;
   2. `bin/provision` converges;
   3. a second `bin/provision` makes no changes other than upstream releases (M3).
-- [ ] Every new output line goes through `log` and follows §8.5 as amended by CR-18 (FR-15.4), or falls under the Homebrew exception (CR-10).
+- [ ] Every new output line goes through `log` and follows §8.5 as amended by CR-18 (FR-15.4), or falls under the Homebrew or mise passthrough exception (CR-10, CR-28).
 - [ ] No secrets or personal identifiers in code, fixtures or commit messages (NFR-3).\*
 - [ ] Docs updated where behavior or a decision changed: README, `docs/architecture.md`, or an ADR (a new ADR if a decision was reversed).\*
 - [ ] Merged to `main` through a pull request that closes the issue; `main` is runnable afterwards.\*
@@ -176,3 +176,4 @@ If a development chat discovers that a requirement is wrong or impossible, it st
 | 1.2 | 2026-09-30 | §6: an accepted ADR may be edited to record a decision it marked pending, with a changelog row (spike S-6). |
 | 1.3 | 2026-12-06 | §6: an accepted ADR may also be edited to follow an approved CR that leaves its decision standing, or to correct an error (sprint 2 planning, D4). |
 | 1.4 | 2026-12-06 | §5.1 to §5.3 added: the first reply in an issue session, the delivery reply, and what follows the live sequence. §5 steps 2, 3, 4 and 6 point to them. §3: no attribution lines. §4 step 7: no merge while a live-sequence box is unticked. |
+| 1.5 | 2026-12-08 | §1: the output rule names mise's passthrough exception beside Homebrew's (CR-28). |
