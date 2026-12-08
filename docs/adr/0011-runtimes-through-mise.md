@@ -15,7 +15,7 @@
 - A run must never wait on the terminal for an answer the user was not told to give. `--check` changes nothing (FR-16.1), and every system change happens inside an apply function (`docs/architecture.md` §5).
 - Runtimes upgrade only with `--upgrade`, and only within the declared major for Node and the declared minor for Python (FR-12.2, DEC-34).
 
-**Sources.** The facts about mise below come from mise's documentation for v2026.12.5, read on 2026-12-07. mise was not run while writing this ADR. Issue 3 of sprint 5 confirms them on the Mac's installed version, and any difference is corrected here under working agreements §6. Each fact is marked *(mise 2026.12.5)*.
+**Sources.** The facts about mise below come from mise's documentation for v2026.12.5, read on 2026-12-07. mise was not run while writing this ADR. Issue 3 of sprint 5 (issue 56) ran mise 2026.12.5 on the Mac on 2026-12-07 and confirmed the check and its exit codes, `MISE_GLOBAL_CONFIG_FILE`, `MISE_COLOR` and `MISE_UPGRADE_AUTO_PRUNE`; the facts it added are marked *(mise 2026.12.5, run)*. Each other fact is marked *(mise 2026.12.5)*.
 
 ## Decision
 
@@ -34,6 +34,8 @@
 
 - The whole mise config is one item, as the Brewfile is (ADR-0005).
 - Check: `mise install --dry-run-code`, which exits 1 when any declared version is missing *(mise 2026.12.5)*. Its output is captured, like every check.
+- The check reports on stderr, one line per missing version *(mise 2026.12.5, run)*. A config mise cannot parse also exits 1, so a broken config is reported as a difference: a `DIFF` that quotes mise's error in check mode, and in a normal run a `FAIL` after mise's own error (issue 56, decision 2).
+- A `MISE_GLOBAL_CONFIG_FILE` that names no file reads as a config that declares nothing: the check exits 0 and reports every tool installed *(mise 2026.12.5, run)*. The module therefore refuses a missing repo config with one `FAIL` before mise runs, in both modes (issue 56, decision 3).
 - Apply: `mise install`, through `converge --passthrough`. With no arguments it installs every declared version that is missing, several at once *(mise 2026.12.5)*. Its output reaches the terminal unmodified.
 - Verify: the check again.
 - Every mise call runs with `MISE_YES=1`, which answers yes to every confirmation prompt *(mise 2026.12.5)*. mise therefore never waits on the terminal.
@@ -75,3 +77,4 @@
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-07 | Accepted (sprint 5, issue 54; decisions D1 and D2, and issue 54 decisions 1 and 2, which replace D3). |
+| 1.1 | 2026-12-07 | Facts confirmed by running mise 2026.12.5 on the Mac: the check's stream, a broken config, a missing config (issue 56). |
