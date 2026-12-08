@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Requirements** | `docs/prd.md` v1.6 (change requests CR-1 to CR-26 merged; CR-3 withdrawn) |
+| **Requirements** | `docs/prd.md` v1.7 (change requests CR-1 to CR-28 merged; CR-3 withdrawn) |
 | **Decisions** | Reasoning for every choice below is in `docs/adr/`. Index in §10. |
 
 ## 1. Overview
@@ -59,6 +59,7 @@ dotfiles/
 │   ├── prd-v1.4-change-requests.md
 │   ├── prd-v1.5-change-requests.md
 │   ├── prd-v1.6-change-requests.md
+│   ├── prd-v1.7-change-requests.md
 │   ├── architecture.md
 │   ├── release-plan.md
 │   ├── working-agreements.md
@@ -472,3 +473,4 @@ Example of a function body:
 | 1.8 | 2026-12-07 | §5: the Homebrew environment set by the `brew` stage is shared state. §7: `log_color_on` (issue 46). |
 | 1.9 | 2026-12-07 | §4: the Brewfile pointer ends the summary of a run that exits 0, in both modes (sprint 4, D4; issue 48). |
 | 1.10 | 2026-12-07 | §4: the runtimes row cites CR-28 and ADR-0011. §6: mise joins the documented exceptions. §7: mise's output joins Homebrew's exception; `MISE_COLOR` follows our color. §10: ADR-0011 added (sprint 5, issue 54). |
+| 1.11 | 2026-12-08 | Requirements now PRD v1.7. §2: v1.7 change-request file. |

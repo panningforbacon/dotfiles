@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Scope** | PRD v1.6 |
+| **Scope** | PRD v1.7 |
 
 ## How to read this plan
 
@@ -148,3 +148,4 @@ Candidate stories:
 | 1.2 | 2026-12-06 | Scope is PRD v1.6 (CR-24 to CR-26, sprint 3 issue 1). |
 | 1.3 | 2026-12-07 | Sprint 4 decision D2: `brew shellenv` in `.zprofile` moves to sprint 6; the sprint 4 goal reads "usable by the run". |
 | 1.4 | 2026-12-07 | Sprint 5 decision D1: the new-shell check for `node` and `python3` moves to sprint 6; the sprint 5 goal reads "for the run". |
+| 1.5 | 2026-12-08 | Scope is PRD v1.7 (CR-27, CR-28). |

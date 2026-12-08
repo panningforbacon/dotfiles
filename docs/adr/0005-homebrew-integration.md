@@ -48,4 +48,4 @@ The PO reviews and edits the package list often and prefers Homebrew's standard 
 | --- | --- | --- |
 | 0.1 | 2026-09-28 | Accepted during chartering (PO overrides). |
 | 0.2 | 2026-09-28 | iCloud reminder moved into the Brewfile header (CR-17). |
-| 0.3 | <merge date> | Edited under working agreements §6 to follow an approved CR that leaves the decision standing: the pointer ends a run that exits 0 (CR-27). |
+| 0.3 | 2026-12-08 | Edited under working agreements §6 to follow an approved CR that leaves the decision standing: the pointer ends a run that exits 0 (CR-27). |
