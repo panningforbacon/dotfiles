@@ -115,7 +115,7 @@ As in sprints 2 to 4: every run prints the tolerated-tier `WARN`, fixtures carry
 - [ ] Without `--upgrade`: the item is `OK` when nothing is missing, even when a newer patch exists (FR-12.2).
 - [ ] With `--upgrade`: the check also asks mise for outdated versions within the declared ranges. Any missing or outdated → apply installs and upgrades through passthrough, then one `CHANGED` after the read-back. Nothing to do → one `OK`.
 - [ ] An upgrade never crosses the declared range: Node stays within its major, Python within its minor (FR-12.2).
-- [ ] The old patch is left to mise's default (D3). A patch mise has not yet removed is not reported as a difference.
+- [ ] The old patch stays installed: the program never removes a runtime version (ADR-0011). An old patch still installed is not reported as a difference.
 - [ ] With `--check --upgrade`: one `DIFF` when anything is outdated; nothing downloaded or removed.
 - [ ] Fixture tests cover up to date, outdated then upgraded, upgrade failure, and check mode, with and without `--upgrade`.
 - [ ] Live on the Mac: `bin/provision --upgrade` reports `OK` or `CHANGED`, and a second `bin/provision --upgrade` makes zero changes other than upstream releases (M3).
