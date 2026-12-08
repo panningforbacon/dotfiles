@@ -46,6 +46,7 @@ mod_$1_run() {
     write_stub inputs
     write_stub security
     write_stub brew
+    write_stub runtimes
     write_stub defaults
     write_sudo_stub $TREE/sudo-stub
     : > $TREE/sudo-stub/ticket
@@ -58,6 +59,8 @@ mod_$1_run() {
     unset STUB_security_KEEPALIVE STUB_security_HANG
     unset STUB_brew_LOG STUB_brew_RC STUB_brew_CRASH
     unset STUB_brew_KEEPALIVE STUB_brew_HANG
+    unset STUB_runtimes_LOG STUB_runtimes_RC STUB_runtimes_CRASH
+    unset STUB_runtimes_KEEPALIVE STUB_runtimes_HANG
     unset STUB_defaults_LOG STUB_defaults_RC STUB_defaults_CRASH
     unset STUB_defaults_KEEPALIVE STUB_defaults_HANG
     export DOTFILES_SUDO=$TREE/sudo-stub/sudo DOTFILES_SUDO_REFRESH=1
@@ -96,7 +99,8 @@ mod_$1_run() {
       The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          check=0 upgrade=0'
       The line 8 of stdout should equal '10:41:02  NOTE     [security]        check=0 upgrade=0'
       The line 11 of stdout should equal '10:41:02  NOTE     [brew]            check=0 upgrade=0'
-      The line 14 of stdout should equal '10:41:02  NOTE     [defaults]        check=0 upgrade=0'
+      The line 14 of stdout should equal '10:41:02  NOTE     [runtimes]        check=0 upgrade=0'
+      The line 17 of stdout should equal '10:41:02  NOTE     [defaults]        check=0 upgrade=0'
     End
 
     It '--check and --upgrade reach every stage (FR-16.1, CR-11)'
@@ -106,7 +110,8 @@ mod_$1_run() {
       The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          check=1 upgrade=1'
       The line 8 of stdout should equal '10:41:02  NOTE     [security]        check=1 upgrade=1'
       The line 11 of stdout should equal '10:41:02  NOTE     [brew]            check=1 upgrade=1'
-      The line 14 of stdout should equal '10:41:02  NOTE     [defaults]        check=1 upgrade=1'
+      The line 14 of stdout should equal '10:41:02  NOTE     [runtimes]        check=1 upgrade=1'
+      The line 17 of stdout should equal '10:41:02  NOTE     [defaults]        check=1 upgrade=1'
     End
   End
 
@@ -121,10 +126,11 @@ mod_$1_run() {
       The line 5 of stdout should equal '10:41:02  ▶        [inputs]          start'
       The line 8 of stdout should equal '10:41:02  ▶        [security]        start'
       The line 11 of stdout should equal '10:41:02  ▶        [brew]            start'
-      The line 14 of stdout should equal '10:41:02  ▶        [defaults]        start'
-      The line 18 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
-      The line 19 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
-      The lines of stdout should equal 19
+      The line 14 of stdout should equal '10:41:02  ▶        [runtimes]        start'
+      The line 17 of stdout should equal '10:41:02  ▶        [defaults]        start'
+      The line 21 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
+      The line 22 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
+      The lines of stdout should equal 22
       The stderr should equal ''
     End
 
@@ -132,9 +138,9 @@ mod_$1_run() {
       export STUB_preflight_LOG=OK STUB_defaults_LOG=DIFF HOME=$TREE/home
       When run provision --check
       The status should equal 0
-      The line 18 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
-      The line 19 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
-      The lines of stdout should equal 19
+      The line 21 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
+      The line 22 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
+      The lines of stdout should equal 22
     End
 
     It 'a security FAIL stops the run before defaults; exit 1'
@@ -233,8 +239,8 @@ mod_$1_run() {
       export HOME=${TREE:A:h}
       When run provision
       The status should equal 0
-      The line 17 of stdout should equal '10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ~/checkout/Brewfile'
-      The lines of stdout should equal 17
+      The line 20 of stdout should equal '10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ~/checkout/Brewfile'
+      The lines of stdout should equal 20
     End
   End
 

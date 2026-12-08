@@ -247,6 +247,7 @@ mod_security_run() {
 }' > $TREE/modules/security.zsh
       print -r -- 'mod_inputs_run() { return 0 }' > $TREE/modules/inputs.zsh
       print -r -- 'mod_brew_run() { return 0 }' > $TREE/modules/brew.zsh
+      print -r -- 'mod_runtimes_run() { return 0 }' > $TREE/modules/runtimes.zsh
       print -r -- 'mod_defaults_run() { return 0 }' > $TREE/modules/defaults.zsh
       write_sudo_stub $TREE/sudo-stub
       : > $TREE/sudo-stub/ticket

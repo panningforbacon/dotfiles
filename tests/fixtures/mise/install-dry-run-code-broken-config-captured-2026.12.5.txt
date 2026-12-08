@@ -1,0 +1,5 @@
+mise WARN  Error loading settings file /tmp/broken.toml: TOML parse error at line 1, column 7: details hidden because the file is reached through a link out of the project
+mise ERROR error parsing config file: /tmp/broken.toml
+mise ERROR Invalid TOML in config file /tmp/broken.toml:1:7: details hidden because the file is reached through a link out of the project
+mise ERROR Version: 2026.12.5 macos-arm64 (2026-12-07)
+mise ERROR Run with --verbose or MISE_VERBOSE=1 for more information
