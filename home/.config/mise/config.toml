@@ -1,0 +1,13 @@
+# mise global config: the Node and Python versions, and mise's settings.
+# Settings reference: https://mise.jdx.dev/configuration/settings.html
+#
+# Each tool lists every version to install. The first version in a list is
+# the one the plain command runs, such as node or python3.
+
+[tools]
+node = ["24", "22", "26"]
+python = ["3.14", "3.12"]
+
+[settings]
+idiomatic_version_file_enable_tools = ["python"]
+python.uv_venv_auto = "source"
