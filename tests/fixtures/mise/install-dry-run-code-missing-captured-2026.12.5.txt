@@ -1,0 +1,5 @@
+mise node@26.14.0  ⇢ would install
+mise python@3.12.16 ⇢ would install
+mise node@22.23.5  ⇢ would install
+mise node@24.23.0  ⇢ would install
+mise python@3.14.10 ⇢ would install

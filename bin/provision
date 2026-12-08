@@ -58,6 +58,7 @@ typeset -ga PROVISION_STAGES=(
   inputs
   security
   brew
+  runtimes
   defaults
 )
 
