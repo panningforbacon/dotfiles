@@ -1,0 +1,1 @@
+UserShell: /bin/bash
