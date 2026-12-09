@@ -2,10 +2,10 @@
 
 |  |  |
 | --- | --- |
-| **Status** | v1.7 — **Approved**: change requests CR-27 and CR-28 merged, 2026-12-08; Ready for development |
+| **Status** | v1.8 — **Approved**: change requests CR-29 to CR-31 merged, 2026-12-09; Ready for development |
 | **Stakeholder / sole user** | Repo owner |
 | **Product owner** | Claude (mock PO exercise) |
-| **Last updated** | 2026-12-08 |
+| **Last updated** | 2026-12-09 |
 
 ---
 
@@ -108,7 +108,7 @@ The run stops before making any changes if a preflight check fails. Exception: t
 - **FR-3.2 (MUST)** On any run, prompt in a **single** stop for every key that is missing or empty in `.env`, and write the answers to `.env`. If all keys are present, do not prompt.
 - **FR-3.3 (MUST)** Apply the computer name to all of the machine's name identifiers. The computer name is used as written. The local hostname and the hostname are derived from it: spaces become hyphens, every other character outside ASCII letters, digits and hyphens is dropped, and leading and trailing hyphens are dropped. A name that derives to an empty hostname is refused at the prompt.
 - **FR-3.4 (MUST)** Editing a value in `.env` and re-running applies the new value (e.g., renames the machine). `.env` is the source of truth for these settings, as the repo is for everything else.
-- **FR-3.5 (MUST)** `.env` never holds secrets. The only secret in v1, the SSH key passphrase, lives in the macOS Keychain (FR-9.5).
+- **FR-3.5 (MUST)** `.env` never holds secrets. Two secrets exist in v1, both in the macOS Keychain: the SSH key passphrase (FR-9.5) and the GitHub CLI's login token (FR-9.2).
 
 *Acceptance:* A second run asks no questions. `git status` never shows `.env`. Changing `COMPUTER_NAME` and re-running renames the machine.
 
@@ -214,7 +214,7 @@ One owner per layer avoids two copies of each Python version and ambiguity about
 - **FR-15.1 (MUST)** On any failure, exit gracefully with a non-zero status and a `FAIL` line naming the failed step and the likely remedy. The user fixes the cause and re-runs; no separate resume mechanism is required.
 - **FR-15.2 (MUST)** Output goes to the terminal only. No log files are written.
 - **FR-15.3 (MUST)** End every run with a summary: counts of items changed, already correct, and failed; any logout notices; then, if the run exits 0, the Brewfile pointer (FR-13.1).
-- **FR-15.4 (MUST)** Every line follows the anatomy, status vocabulary and phrasing rules in §8.5. Exception: output from Homebrew commands (the Homebrew installer and `brew bundle`) and from mise's install and upgrade commands passes through unmodified between their module's start and finish headers. The `brew` module reports the Brewfile as a single item, and the `runtimes` module reports the mise config as a single item.
+- **FR-15.4 (MUST)** Every line follows the anatomy, status vocabulary and phrasing rules in §8.5. Exception: output from Homebrew commands (the Homebrew installer and `brew bundle`) and from mise's install and upgrade commands passes through unmodified between their module's start and finish headers. The `brew` module reports the Brewfile as a single item, and the `runtimes` module reports the mise config as a single item. Exception: the passphrase prompts of `ssh-keygen` and `ssh-add`, and the output of `gh auth login` and `gh auth refresh`, pass through unmodified between the `identity` module's start and finish headers. Each manual stop is reported as one item after it returns.
 - **FR-15.5 (MUST)** Every module opens with a start header and closes with a finish header carrying its counts.
 - **FR-15.6 (MUST)** macOS settings use the compact one-line form in §8.5: descriptor, current value, desired value, and result.
 - **FR-15.7 (MUST)** Color follows §8.5. It is disabled when output is not a terminal or `NO_COLOR` is set.
@@ -257,6 +257,7 @@ The item name is the stakeholder's identifier. The dev team verifies the exact H
 | Item | Kind | Post-run note |
 | --- | --- | --- |
 | git | CLI |  |
+| gh | CLI | Used by the run to log in to GitHub and register the SSH key (FR-9.2, FR-9.3) |
 | uv | CLI | Python packages and environments (FR-7) |
 | zsh | Shell | See A4 |
 | starship | CLI |  |
@@ -289,7 +290,7 @@ Every file below ships with its required content only, under a header comment (F
 
 | Tool | Config | Required active content |
 | --- | --- | --- |
-| zsh | `.zshrc` (+ `.zprofile` if needed) | mise activation, starship init, zoxide init, antidote plugin loading (FR-7.3, FR-8.1) |
+| zsh | `.zshrc` (+ `.zprofile` if needed) | mise activation, starship init, zoxide init, antidote plugin loading (FR-7.3, FR-8.1); in `.zprofile`, loading into the agent the SSH keys whose passphrases are in the Keychain (FR-9.5) |
 | antidote | plugin list | None; commented example plugins only |
 | starship | `starship.toml` | None |
 | Ghostty | Ghostty config | None |
@@ -520,3 +521,4 @@ No open questions remain.
 | 1.5 | 2026-12-06 | Merged change requests CR-19 to CR-23 (`docs/prd-v1.5-change-requests.md`). §8.5: phrasing rule for checks that are not managed items (CR-19); the start header has no item count (CR-22). FR-2.3: our code asks for the admin password once, and Homebrew may ask again for a package installer that needs root (CR-20, spike S-2). M3 excludes the admin password prompt (CR-21). D3 no longer ties the Mac to the verified tier (CR-23). |
 | 1.6 | 2026-12-06 | Merged change requests CR-24 to CR-26 (`docs/prd-v1.6-change-requests.md`). FR-3.3: the local hostname and the hostname are derived from the computer name (CR-24). FR-3.1 and FR-9.4: `GIT_AUTHOR_EMAIL` must be a GitHub no-reply address and has no default (CR-25, CR-26). |
 | 1.7 | 2026-12-08 | Merged change requests CR-27 and CR-28 (`docs/prd-v1.7-change-requests.md`). FR-13.1, FR-15.3, §8.5: the Brewfile pointer ends a run that exits 0, in normal and check mode (CR-27). FR-15.4: mise's install and upgrade output passes through, and the `runtimes` module reports the mise config as one item (CR-28). |
+| 1.8 | 2026-12-09 | Merged change requests CR-29 to CR-31 (`docs/prd-v1.8-change-requests.md`). §8.1 and FR-3.5: the GitHub CLI joins the run, and its login token is the second secret in the Keychain (CR-29). FR-15.4: the passphrase prompts of `ssh-keygen` and `ssh-add`, and the output of `gh auth login` and `gh auth refresh`, pass through (CR-30). §8.3: `.zprofile` loads the Keychain's SSH keys into the agent at login (CR-31). |
