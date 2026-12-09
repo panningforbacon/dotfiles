@@ -4,7 +4,7 @@
 | --- | --- |
 | **Issue** | #79 |
 | **Date** | 2026-12-09 |
-| **Status** | Complete. Probe run on the Mac 2026-12-09; Keychain item removed REMOVAL_DATE. |
+| **Status** | Complete. Probe run on the Mac 2026-12-09; Keychain item removed the same day (see "The Keychain item"). |
 | **Related** | FR-3.5, FR-9.1 to FR-9.5, FR-14.2, FR-15.8, NFR-3; ADR-0004, ADR-0007; sprint 7 D1 to D5; issues 2 to 5 of sprint 7 |
 
 ## Answers
@@ -66,7 +66,22 @@
 - **What the probe got wrong:** it looked the item up and deleted it with `security`, which cannot see the data-protection Keychain. Setup's `MISS` and cleanup's `PASS` therefore say nothing. The item did exist: after the logout, `ssh-add --apple-use-keychain` loaded the key with no prompt (case e).
 - **Removal:** `s8-remove.zsh` (appendix B) recreates a key with no passphrase at the same path. `ssh-add --apple-load-keychain` adds that key only while an item for the path exists. The script runs that test, deletes the item with `ssh-add -d --apple-use-keychain`, which removes it by path before reading the key file (`ssh-add.c`, `delete_file`), and runs the test again.
 
-REMOVAL_RESULT
+**Result on the Mac.**
+
+- **Run 1,** step 1 of the delivery procedure, before the commits: the tech lead ran the script. Its output was not kept, and the tech lead does not remember the `before:` line.
+- **Runs 2 and 3,** 2026-12-09 at 14:18 and 14:21: both printed the output below.
+- **What this means:** run 1 removed the item, so runs 2 and 3 found nothing before removal and nothing after.
+- **Limit:** the presence test was proven only against a stub Keychain in the container, never against an item known to exist on the Mac. Runs 2 and 3 confirm the item is absent only as far as that test is sound. A positive control would need a second throwaway Keychain item, which D3 does not allow, so it was not done.
+
+```
+== S-8 Keychain item removal
+item: generic password, service OpenSSH, label 'SSH: <path>', account <path>
+path: $TMPDIR/s8-identity/key/id_ed25519
+before: item NOT found. Removing anyway; report this line.
+PASS  after removal: load-keychain no longer finds an item for the path
+PASS  $TMPDIR/s8-identity removed
+== done 2026-12-09 14:21
+```
 
 ## Limits of this spike
 
