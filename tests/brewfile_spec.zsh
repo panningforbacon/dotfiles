@@ -32,7 +32,9 @@ Describe 'Brewfile'
     'cask|bartender|Accessibility|Screen Recording|license'
   )
   # Phrases the header comment must contain (FR-13.1, DEC-21R).
-  typeset -ga HEADER=( 'Sign in to iCloud' 'mas entries' 'vscode entries' )
+  typeset -ga HEADER=(
+    'Sign in to iCloud' 'mas entries' 'vscode entries' 'quits a running app'
+  )
 
   # brewfile_kind <file> <name>
   # Prints brew or cask for the entry named <name>, nothing if there is none.
@@ -207,6 +209,12 @@ Describe 'Brewfile'
     It 'the iCloud reminder missing from the header'
       When call brewfile_problems "$(variant no-icloud '*Sign in to iCloud*')"
       The output should equal "header: lacks 'Sign in to iCloud'"
+      The status should be failure
+    End
+
+    It 'the quit note missing from the header'
+      When call brewfile_problems "$(variant no-quit '*quits a running app*' '*then reopens it.')"
+      The output should equal "header: lacks 'quits a running app'"
       The status should be failure
     End
 

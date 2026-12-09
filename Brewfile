@@ -8,6 +8,9 @@
 # extensions). Mac App Store apps are not managed here, and VS Code Settings
 # Sync owns extensions. Nothing enforces this rule.
 #
+# Before the run: close the apps below. Homebrew quits a running app
+# when it upgrades it, then reopens it.
+#
 # After the run:
 #   1. Sign in to iCloud in System Settings.
 #   2. Work through the note above each app below.
