@@ -149,3 +149,4 @@ Candidate stories:
 | 1.3 | 2026-12-07 | Sprint 4 decision D2: `brew shellenv` in `.zprofile` moves to sprint 6; the sprint 4 goal reads "usable by the run". |
 | 1.4 | 2026-12-07 | Sprint 5 decision D1: the new-shell check for `node` and `python3` moves to sprint 6; the sprint 5 goal reads "for the run". |
 | 1.5 | 2026-12-08 | Scope is PRD v1.7 (CR-27, CR-28). |
+| 1.6 | 2026-12-09 | Scope is PRD v1.8 (CR-29 to CR-31). |

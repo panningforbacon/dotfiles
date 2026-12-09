@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Requirements** | `docs/prd.md` v1.7 (change requests CR-1 to CR-28 merged; CR-3 withdrawn) |
+| **Requirements** | `docs/prd.md` v1.8 (change requests CR-1 to CR-31 merged; CR-3 withdrawn) |
 | **Decisions** | Reasoning for every choice below is in `docs/adr/`. Index in §10. |
 
 ## 1. Overview
@@ -31,6 +31,7 @@ dotfiles/
 ├── modules/                   # policy; one file per stage (§4)
 │   ├── preflight.zsh
 │   ├── inputs.zsh
+│   ├── identity.zsh           # SSH key, GitHub login and registration, git identity (ADR-0012)
 │   └── …
 ├── Brewfile                   # package manifest; setup notes and the iCloud reminder as comments (ADR-0005)
 ├── macos/
@@ -60,6 +61,7 @@ dotfiles/
 │   ├── prd-v1.5-change-requests.md
 │   ├── prd-v1.6-change-requests.md
 │   ├── prd-v1.7-change-requests.md
+│   ├── prd-v1.8-change-requests.md
 │   ├── architecture.md
 │   ├── release-plan.md
 │   ├── working-agreements.md
@@ -124,7 +126,7 @@ Arguments after the command are passed through, for example `… bootstrap.zsh)"
 | 4 | Packages and apps | `brew` | FR-6, CR-8, CR-10, CR-11 | Homebrew's own password prompt, for a package installer that needs root (FR-2.3) |
 | 5 | Runtimes | `runtimes` | FR-7, FR-12, CR-28, ADR-0011 | No |
 | 6 | Dotfiles | `dotfiles` | FR-8, CR-14 | No |
-| 7 | Identity | `identity` | FR-9 | GitHub login; SSH passphrase (first run) |
+| 7 | Identity | `identity` | FR-9, CR-29, CR-30, ADR-0012 | GitHub login, or a scope refresh; SSH passphrase (first run) |
 | 8 | macOS settings | `defaults` | FR-10, CR-12, CR-16 | No |
 | 9 | Summary | *(provision)* | FR-13, FR-15.3 | No |
 
@@ -143,7 +145,7 @@ HH:MM:SS  NOTE     [summary]         Per-package setup notes: see comments in <c
 
 The first line is replaced by the second in `--check` mode (FR-16.1). The third appears only when a stage ended the run. The fourth, the Brewfile pointer, appears only when the run exits 0, in normal and `--check` mode, and is then the last line of the run (FR-13.1, FR-15.3; sprint 4, D4). `<checkout>` is the checkout that ran, with the home folder shown as `~`. The third and fourth never appear together, because a stage that ends the run makes it exit 1 or 2. Every module is loaded before the first stage runs, ...
 
-**Expected manual stops on a fresh run:** Command Line Tools installer (1), admin password (1), per-machine inputs (1), Homebrew's password prompt for a package installer that needs root, today only `microsoft-office` (1), GitHub login (1), SSH passphrase (1). Six, against a budget of 12 (M2). Each further package whose installer needs root adds one.
+**Expected manual stops on a fresh run:** Command Line Tools installer (1), admin password (1), per-machine inputs (1), Homebrew's password prompt for a package installer that needs root, today only `microsoft-office` (1), GitHub login (1), SSH passphrase (1; typed three times, twice for the key and once for the Keychain, spike S-8). Six, against a budget of 12 (M2). Each further package whose installer needs root adds one. A GitHub login that lacks the key scopes adds one stop on a later run (ADR-0012).
 
 ## 5. Module boundaries
 
@@ -194,10 +196,11 @@ Rules (FR-14):
 - Check mode is on when `CHECK_MODE` is set to anything other than empty or `0`, so a mistyped value errs toward changing nothing.
 - A wrong argument count, a name that is not a defined function, an unknown option, or `--passthrough` among the six fixed arguments is itself a `FAIL`, checked before anything runs, including in check mode. `[args...]` are never read as options.
 
-Four documented exceptions keep the same contract but change the output:
+Five documented exceptions keep the same contract but change the output:
 
 - **Homebrew** (CR-10, ADR-0005): the whole Brewfile is one item. Check is `brew bundle check`; apply is `brew bundle`, run with `--passthrough` so its output reaches the terminal unmodified; verify is `brew bundle check` again. `brew bundle check` updates Homebrew and its package data first, as `brew bundle` does. A normal run lets it, so the check sees new releases; `--check` sets `HOMEBREW_NO_AUTO_UPDATE=1`, so its `DIFF` can miss a release Homebrew has not fetched yet. Every `brew bundle` command runs with `HOMEBREW_BUNDLE_INSTALL_CLEANUP`, `HOMEBREW_BUNDLE_FORCE_INSTALL_CLEANUP` and `HOMEBREW_BUNDLE_NO_UPGRADE` cleared (FR-14.2, CR-11).
 - **mise** (CR-28, ADR-0011): the whole mise config is one item. Check is `mise install --dry-run-code`, with `mise upgrade --dry-run-code` added under `--upgrade`; apply is `mise install`, then `mise upgrade --no-prune` under `--upgrade`, run with `--passthrough` so mise's output reaches the terminal unmodified; verify is the check again. Every mise call runs from `/`, with `MISE_GLOBAL_CONFIG_FILE` set to the repo's mise config, `MISE_YES=1` and `MISE_UPGRADE_AUTO_PRUNE=false`. A run therefore reads only the repo's config, never waits for an answer from mise, and never removes a runtime version.
+- **Identity** (CR-30, ADR-0012): the GitHub login and the SSH key are items whose apply runs with `--passthrough`, after one `ACTION` line that says what will be asked. The output of `gh auth login` or `gh auth refresh`, and the passphrase prompts of `ssh-keygen` and `ssh-add`, reach the terminal unmodified. Each manual stop is one item. The key registrations, the identity file and every check stay captured.
 - **macOS settings** (§8.5 compact form, ADR-0006): one dot-padded line per intent, with current and desired values. The `defaults` module formats that message; the status is still `OK`, `CHANGED`, `DIFF` or `FAIL`.
 - **Manual stops**: `lib/prompt.zsh` offers `ask <subject> <message> <validator>` (print `ACTION`, read one typed line into `$REPLY`, and ask again after a `WARN` when the answer is empty or the validator refuses it; return 2 without reading when stdin is not a terminal; ADR-0010), `wait_for_user <message>` (print `ACTION`, wait for Enter) and `bail <message>` (print `ACTION`, return 2). In `--check` mode, stops are reported as `DIFF` and never wait.
 
@@ -234,7 +237,7 @@ log_color_on <fd>                      # 0 when lines on fd are colored; prints 
 - **Secrets:** no secret is ever passed to `log`. Passphrase prompts use non-echoing input (FR-15.8).
 - **Usage text** is an exception: `bin/provision` prints it directly, to stdout for `--help` and to stderr after the `FAIL` line for a usage error. It is help, not run output.
 - **Test-runner output** is another exception: `scripts/check` passes ShellSpec's report through unmodified, between its own `log` lines, because only that report can name a failing example. It is a developer tool's output, not run output.
-- **Homebrew's and mise's output** is the third exception: the `brew` and `runtimes` modules run their applies through `converge --passthrough` (§6). Homebrew's progress and its own password prompt, and mise's install and upgrade progress, reach the terminal unmodified (CR-10, ADR-0005; CR-28, ADR-0011).
+- **Homebrew's, mise's and the identity tools' output** is the third exception: the `brew`, `runtimes` and `identity` modules run their applies through `converge --passthrough` (§6). Homebrew's progress and its own password prompt, mise's install and upgrade progress, the output of `gh auth login` and `gh auth refresh`, and the passphrase prompts of `ssh-keygen` and `ssh-add` reach the terminal unmodified (CR-10, ADR-0005; CR-28, ADR-0011; CR-30, ADR-0012).
 - **No log files** (FR-15.2). Users who want a record can pipe through `tee`.
 
 ## 8. Configuration and state
@@ -249,6 +252,7 @@ log_color_on <fd>                      # 0 when lines on fd are colored; prints 
 | Per-machine values | `.env` (repo root) | **no** | FR-3 |
 | Git identity | `~/.config/git/identity`, rendered from `templates/` + `.env` | no (generated) | FR-9.4 |
 | SSH passphrase | macOS Keychain | no | FR-9.5 |
+| GitHub CLI login token | macOS Keychain, kept by `gh` | no | FR-3.5, CR-29 |
 
 ## 9. Privileges
 
@@ -269,6 +273,7 @@ Preflight asks for the admin password once (`sudo -v`). A background loop refres
 | 0009 | Logging library structure | Accepted |
 | 0010 | Per-machine inputs: the `.env` format and the prompt | Accepted |
 | 0011 | Runtimes through mise | Accepted |
+| 0012 | Identity stage: SSH key, GitHub login and git identity | Accepted |
 
 ## 11. Charter decision log
 
@@ -475,3 +480,4 @@ Example of a function body:
 | 1.10 | 2026-12-07 | §4: the runtimes row cites CR-28 and ADR-0011. §6: mise joins the documented exceptions. §7: mise's output joins Homebrew's exception; `MISE_COLOR` follows our color. §10: ADR-0011 added (sprint 5, issue 54). |
 | 1.11 | 2026-12-08 | Requirements now PRD v1.7. §2: v1.7 change-request file. |
 | 1.12 | 2026-12-09 | §2: the Ghostty config file is `config.ghostty`, checked against Ghostty 1.4.0 (issue 74). |
+| 1.13 | 2026-12-09 | Requirements now PRD v1.8. §2: v1.8 change-request file and `modules/identity.zsh`. §4: the identity row cites CR-29, CR-30 and ADR-0012; the SSH passphrase stop is typed three times and the count stays six (spike S-8). §6: the identity stage joins the documented exceptions. §7: the identity tools' output joins the third exception. §8: the GitHub CLI's login token. §10: ADR-0012 added (sprint 7, issue 80). |
