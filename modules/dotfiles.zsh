@@ -11,20 +11,26 @@
 # deleted. A folder in the way, or anything else where a parent folder
 # belongs, is left untouched and fails the item. No link is ever removed, so
 # a file deleted from home/ leaves its link behind. Nothing here needs root.
+# The stage also reads the account's login shell. That is a check, not an
+# item: the stage never changes the login shell, and anything but /bin/zsh
+# fails the stage with the command that fixes it.
 #
-# at source: loads zsh/datetime and the zstat builtin; defines the
-#   functions; runs nothing.
+# at source: loads zsh/datetime and the zstat builtin; defines
+#   DOTFILES_DSCL and the functions; runs nothing.
 # calls:
 #   mod_dotfiles_run
 #   ├── _dotfiles_now
 #   ├── _dotfiles_sources
-#   └── _dotfiles_item
+#   ├── _dotfiles_item
+#   └── _dotfiles_login_shell
+#       ├── _dotfiles_probe_shell
+#       └── _dotfiles_shell_state
 #   passed by name to converge: _dotfiles_check, _dotfiles_apply and
 #   _dotfiles_verify, which all classify the target with _dotfiles_state
 # outside: log_start, log, log_finish, converge.
-# contract: mod_dotfiles_run returns 0 when no item failed, 1 otherwise.
-#   Helpers answer through $REPLY or $reply.
-# globals: reads DOTFILES_DIR and HOME.
+# contract: mod_dotfiles_run returns 0 when no item failed and the login
+#   shell is /bin/zsh, 1 otherwise. Helpers answer through $REPLY or $reply.
+# globals: defines and reads DOTFILES_DSCL; reads DOTFILES_DIR and HOME.
 
 # Provides strftime and $EPOCHSECONDS, for the backup names.
 zmodload zsh/datetime
@@ -33,29 +39,39 @@ zmodload zsh/datetime
 # Loading all of zsh/stat would also define a builtin named stat.
 zmodload -F zsh/stat b:zstat
 
+# The directory service tool, which reads the login shell from the account
+# record. Tests point this at a stand-in.
+# idiom: ${name:-word} expands to word when name is unset or empty.
+# idiom: typeset -g declares a global, even if this file is sourced from
+# inside a function, as bin/provision does.
+typeset -g DOTFILES_DSCL=${DOTFILES_DSCL:-/usr/bin/dscl}
+
 mod_dotfiles_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   log_start dotfiles
   local home=$DOTFILES_DIR/home
+  local -i failed=0
 
   # Refuse a missing home/ folder.
   # Without this test a deleted folder would read as nothing to link.
   # idiom: [[ -d path ]] is true for a folder, following symlinks.
   if [[ ! -d $home ]]; then
     log FAIL Dotfiles 'home/ is missing — restore it (git status shows what changed), then re-run'
-    log_finish
-    return 1
+    failed=1
+  else
+    # Converge.
+    # One stamp for the whole stage, so every backup from one run shares it.
+    _dotfiles_now; local stamp=$REPLY
+    _dotfiles_sources $home
+    local file
+    for file in $reply; do
+      _dotfiles_item $home $file $stamp || failed=1
+    done
   fi
 
-  # Converge.
-  # One stamp for the whole stage, so every backup from one run shares it.
-  _dotfiles_now; local stamp=$REPLY
-  _dotfiles_sources $home
-  local file
-  local -i failed=0
-  for file in $reply; do
-    _dotfiles_item $home $file $stamp || failed=1
-  done
+  # Check the login shell.
+  # Runs after a missing home/ too, so one run reports both.
+  _dotfiles_login_shell || failed=1
 
   log_finish
   return $failed
@@ -252,4 +268,61 @@ _dotfiles_apply() {
 _dotfiles_verify() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   _dotfiles_check "$@"
+}
+
+# Logs one line. Returns 0 when the login shell is /bin/zsh, 1 after a FAIL.
+# Check mode prints the same line, because this only reads. The shell is
+# never changed here: chsh asks for the account password, and a new Mac
+# already uses /bin/zsh.
+_dotfiles_login_shell() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local want=/bin/zsh subject='login shell'
+
+  # Refuse output the parser does not know.
+  # A guess here would report a shell nobody read.
+  _dotfiles_probe_shell
+  local raw=$REPLY
+  if ! _dotfiles_shell_state "$raw"; then
+    # idiom: ${var//pattern/repl} replaces every match; $'\n' is a newline.
+    # The quoted output stays on one log line. $USER is printed as written,
+    # so the line never shows the account name.
+    log FAIL $subject "could not read it (got '${raw//$'\n'/; }') — run dscl . -read /Users/\$USER UserShell, check what it prints, then re-run"
+    return 1
+  fi
+
+  # Compare.
+  # Quoted, so the right side is compared as text, not as a pattern.
+  if [[ $REPLY == "$want" ]]; then
+    log OK $subject "$want — as required"
+    return 0
+  fi
+  log FAIL $subject "$REPLY, expected $want — chsh -s $want, then re-run"
+  return 1
+}
+
+# Sets REPLY to what dscl printed on stdout, or to nothing when it fails.
+# The only place this module runs a command to read state. Reading the
+# account record needs no root.
+_dotfiles_probe_shell() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  # idiom: $USERNAME is set by zsh itself from the process's user ID, so it
+  # does not depend on the environment the run was started from.
+  # idiom: || runs when the assignment's command substitution fails.
+  REPLY=$($DOTFILES_DSCL . -read /Users/$USERNAME UserShell 2>/dev/null) || REPLY=''
+}
+
+# _dotfiles_shell_state <dscl output>
+# Sets REPLY to the login shell's path. Returns 1, with REPLY empty, for
+# anything but one line of the form "UserShell: /path".
+_dotfiles_shell_state() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL EXTENDED_GLOB
+  REPLY=''
+  # idiom: local match keeps the backreference arrays out of the caller.
+  local -a match mbegin mend
+  # idiom: (#b) turns on backreferences: the text matched by each pair of
+  # unquoted parentheses lands in $match. [^[:space:]]# matches any run of
+  # characters that are not spaces or newlines, so a second line fails the
+  # match. A [[ == ]] pattern must match the whole string.
+  [[ $1 == (#b)'UserShell: '(/[^[:space:]]#) ]] || return 1
+  REPLY=$match[1]
 }
