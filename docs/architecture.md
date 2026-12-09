@@ -44,7 +44,7 @@ dotfiles/
 │       ├── mise/config.toml
 │       ├── uv/uv.toml
 │       ├── git/config         # shared git settings; includes the generated identity file
-│       ├── ghostty/           # file name per current Ghostty docs (verified in its story)
+│       ├── ghostty/config.ghostty  # name read by Ghostty 1.2.3 and later; checked on 1.4.0
 │       └── nvim/init.lua
 ├── templates/
 │   └── git-identity.tmpl      # rendered with .env values into ~/.config/git/identity
@@ -474,3 +474,4 @@ Example of a function body:
 | 1.9 | 2026-12-07 | §4: the Brewfile pointer ends the summary of a run that exits 0, in both modes (sprint 4, D4; issue 48). |
 | 1.10 | 2026-12-07 | §4: the runtimes row cites CR-28 and ADR-0011. §6: mise joins the documented exceptions. §7: mise's output joins Homebrew's exception; `MISE_COLOR` follows our color. §10: ADR-0011 added (sprint 5, issue 54). |
 | 1.11 | 2026-12-08 | Requirements now PRD v1.7. §2: v1.7 change-request file. |
+| 1.12 | 2026-12-09 | §2: the Ghostty config file is `config.ghostty`, checked against Ghostty 1.4.0 (issue 74). |
