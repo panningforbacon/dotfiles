@@ -59,6 +59,7 @@ typeset -ga PROVISION_STAGES=(
   security
   brew
   runtimes
+  dotfiles
   defaults
 )
 
