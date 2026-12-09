@@ -270,6 +270,33 @@ mod_$1_run() {
       The stdout should include 'run: 0 changed · 0 ok · 1 failed'
     End
 
+    It 'a missing module: one FAIL, the summary, exit 1, no pointer (FR-15.1)'
+      rm $TREE/modules/defaults.zsh
+      export HOME=$TREE/home
+      When run provision
+      The status should equal 1
+      The stdout should not include '▶'
+      The stderr should equal '10:41:02  FAIL     [provision]       defaults: modules/defaults.zsh is missing — restore it (git status shows what changed), then re-run'
+      The stdout should end with 'run: 0 changed · 0 ok · 1 failed'
+      The stdout should not include 'Per-package setup notes'
+    End
+
+    # Root may read a file without read permission, so this example only
+    # means something when the suite runs as another user.
+    is_root() { (( EUID == 0 )) }
+
+    It 'an unreadable module: one FAIL naming its permissions, the summary, exit 1, no pointer (FR-15.1, D4)'
+      Skip if 'root can read any file' is_root
+      chmod a-r $TREE/modules/defaults.zsh
+      export HOME=$TREE/home
+      When run provision
+      The status should equal 1
+      The stdout should not include '▶'
+      The stderr should equal '10:41:02  FAIL     [provision]       defaults: modules/defaults.zsh cannot be read — check its permissions with ls -l modules/defaults.zsh, then re-run'
+      The stdout should end with 'run: 0 changed · 0 ok · 1 failed'
+      The stdout should not include 'Per-package setup notes'
+    End
+
     It 'a module without its run function fails before any stage runs'
       print -r -- '_log_now() { REPLY=10:41:02 }' > $TREE/modules/defaults.zsh
       When run provision

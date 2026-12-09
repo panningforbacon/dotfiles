@@ -174,9 +174,18 @@ _provision_load_modules() {
   local stage file
   for stage in $PROVISION_STAGES; do
     file=$DOTFILES_DIR/modules/$stage.zsh
-    # idiom: [[ -r file ]] is true when the file exists and is readable.
-    if [[ ! -r $file ]]; then
+    # idiom: [[ -e file ]] is true when the path exists. A symlink whose
+    # target is gone counts as missing.
+    if [[ ! -e $file ]]; then
       log FAIL "$stage" "modules/$stage.zsh is missing — restore it (git status shows what changed), then re-run"
+      return 1
+    fi
+    # zsh reports an unreadable file to source as "no such file or
+    # directory", so readability is checked here first.
+    # idiom: [[ -r file ]] is true when this process may read the file.
+    # Root may read any file, whatever its permissions.
+    if [[ ! -r $file ]]; then
+      log FAIL "$stage" "modules/$stage.zsh cannot be read — check its permissions with ls -l modules/$stage.zsh, then re-run"
       return 1
     fi
     if ! source $file; then
