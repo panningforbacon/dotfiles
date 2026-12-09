@@ -24,7 +24,7 @@ All decided 2026-12-08.
 | D3 | Print a `NOTE` before the Brewfile check, since `brew bundle check` may update Homebrew first (issue 47)? | **B.** Closed. No pause was seen in the issue 47 live run, and a line on every run breaks §8.5's quiet converged run. Reopen if a pause is seen. | PO |
 | D4 | An unreadable module is reported as "is missing" (issue 48). | **A.** Separate checks and messages for a missing and an unreadable module (FR-15.1). Filed. | Tech lead |
 | D5 | Blanks at the edges of `.env` values are kept (ADR-0010), so a value macOS trims would never read back (issue 37). | **C.** Closed. The prompt trims typed answers, so only a hand edit can cause it, and the resulting `FAIL` names the key. Either fix would change ADR-0010's decision and need a new ADR. | PO |
-| D6 | Two inputs tests print "no such file" while passing (issue 38). | **A.** A test-only chore. Filed. | Tech lead |
+| D6 | Two inputs tests print "no such file" while passing (issue 38). | **A.** A test-only chore. Filed as #66, then closed as not planned: no message on `main` in the Mac's full `scripts/check` run at a terminal, or in the container. | Tech lead |
 
 ## Closed without an issue
 
@@ -96,3 +96,4 @@ B → C → A, smallest risk first. None depends on another.
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-08 | Decisions D1 to D6; three issues filed; five items closed with reasons. |
+| 1.1 | 2026-12-08 | #66 (issue C) closed as not reproducible; D6 records the evidence. |
