@@ -1,0 +1,2 @@
+-- Neovim config: no setting is changed from Neovim's defaults.
+-- Settings reference: https://neovim.io/doc/user/options/
