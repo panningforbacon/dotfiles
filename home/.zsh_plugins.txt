@@ -1,0 +1,9 @@
+# antidote plugin list: one plugin per line, loaded by .zshrc.
+# Settings reference: https://antidote.sh/
+#
+# No plugin is active. To add one, write its GitHub owner/repo on a line of
+# its own, without the #, then open a new shell. Examples:
+#
+# zsh-users/zsh-autosuggestions
+# zsh-users/zsh-syntax-highlighting
+# zsh-users/zsh-completions
