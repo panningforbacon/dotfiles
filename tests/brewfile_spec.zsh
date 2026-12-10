@@ -1,4 +1,5 @@
-# Fixture tests for the Brewfile (ADR-0005, FR-6.1, FR-13.1, CR-8, CR-17).
+# Fixture tests for the Brewfile (ADR-0005, FR-6.1, FR-13.1, CR-8, CR-17,
+# CR-29).
 # The Brewfile is data, so these tests read the real file. They fail when a
 # PRD §8.1 item or an FR-13.1 reminder goes missing. They check presence
 # only: an extra package passes, so adding one stays a one-line change
@@ -12,6 +13,7 @@ Describe 'Brewfile'
   # phrases its note must contain. Fields are separated by |.
   typeset -ga INVENTORY=(
     'brew|git'
+    'brew|gh|log you in to GitHub|register this Mac'
     'brew|uv|Python packages|interpreters from mise'
     'brew|zsh|login shell'
     'brew|starship'
@@ -139,10 +141,10 @@ Describe 'Brewfile'
   }
 
   Describe 'the inventory table'
-    It 'has the 8 formulae and 11 casks of PRD §8.1 (FR-6.1)'
+    It 'has the 9 formulae and 11 casks of PRD §8.1 (FR-6.1, CR-29)'
       count() { print -r -- ${#${(M)INVENTORY:#brew\|*}} ${#${(M)INVENTORY:#cask\|*}} }
       When call count
-      The output should equal '8 11'
+      The output should equal '9 11'
     End
   End
 
