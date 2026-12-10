@@ -44,7 +44,7 @@
 5. Registration as a signing key.
 6. Identity file, then the effective-value checks (D4).
 
-A `FAIL` from the login or the email check ends the stage with return 1. Every later item depends on the account or on the address.
+A `FAIL` from the login, the email check or the SSH key ends the stage with return 1. Every later item depends on the account, the address or the key (issue 82 decision 3).
 
 **GitHub login (FR-9.2; issue 80 decision 4).**
 
@@ -69,13 +69,16 @@ A `FAIL` from the login or the email check ends the stage with return 1. Every l
   It opens the browser again, which makes one stop.
 - The scopes are `write:` ones, not `admin:`. `write:public_key` creates and lists authentication keys. `write:ssh_signing_key` creates signing keys, and gh treats a `write:` scope as also granting `read:`. The `admin:` scopes would also allow deleting keys, which the run never does *(gh 2.106.1; GitHub REST API docs)*.
 - A token whose `tokenSource` is not `keyring` is one `FAIL`. gh fell back to its own config file, and CR-29 puts the token in the Keychain. Remedy: `run gh auth logout, check that the login Keychain is unlocked, then re-run`.
+- A `state` other than `success` is one `FAIL` (issue 82 decision 2):
+  - `timeout`: github.com did not answer. Remedy: `check the network connection, then re-run`.
+  - any other value: GitHub no longer accepts the token. Remedy: `run gh auth logout --hostname github.com, then re-run`. The next run then logs in through the usual stop.
 - Verify: the check again.
 
 **Email check (D5; issue 80 decision 3).**
 
 - The stage reads `gh api user --jq '.id, .login'` and builds `<id>+<login>@users.noreply.github.com`.
 - It compares that address with `INPUTS[GIT_AUTHOR_EMAIL]`.
-  - Equal: one `OK` in CR-19's form, `<value> — <verdict>`.
+  - Equal: one `OK` in CR-19's form, `<value> — <verdict>`. The value names the account, not the address, as in `bacon's no-reply address — verified`, because the address holds the account ID (issue 82 decision 1).
   - Different: one `FAIL` that shows the expected address, with the remedy `set GIT_AUTHOR_EMAIL in .env to it, then re-run`.
 - `.env` stays the source of truth (FR-3.4). The stage never writes it (ADR-0010).
 - In check mode with gh logged out, the address cannot be built. The check prints one `NOTE`, `checked once gh is logged in`.
@@ -110,7 +113,8 @@ A `FAIL` from the login or the email check ends the stage with return 1. Every l
 - An item is in the desired state when a line has its type and the same key type and base64 text as `~/.ssh/id_ed25519.pub`. Titles and key comments are ignored.
 - Apply: `gh ssh-key add ~/.ssh/id_ed25519.pub --type <type> --title <COMPUTER_NAME>`. Its output is captured, because it asks nothing.
 - Verify: the check again (CR-18).
-- In check mode with gh logged out, each registration is one `DIFF` saying it cannot be confirmed.
+- In check mode while the login is not in its desired state, logged out or without the key scopes, each registration is one `DIFF` saying it cannot be confirmed. `gh ssh-key list` is not called (issue 82 decision 3).
+- When `gh ssh-key list` fails, the registration is one `FAIL` quoting gh, and no key is added. Adding without the list could add the key twice.
 
 **Identity file (FR-9.4, ADR-0007; issue 80 decision 5).**
 
@@ -189,3 +193,4 @@ A `FAIL` from the login or the email check ends the stage with return 1. Every l
 | --- | --- | --- |
 | 1.0 | 2026-12-09 | Accepted (sprint 7, issue 80; sprint 7 decisions D1 to D5 and issue 80 decisions 1 to 5). |
 | 1.1 | 2026-12-09 | SSH key: the agent is checked before a key is generated, and a missing `~/.ssh` is created with mode 700 (issue 81 decisions 2 and 3). |
+| 1.2 | 2026-12-09 | A key `FAIL` ends the stage; login states other than `success`; the email `OK` names the account, not the address; registrations in check mode without the key scopes, and when the list fails (issue 82 decisions 1 to 3). |
