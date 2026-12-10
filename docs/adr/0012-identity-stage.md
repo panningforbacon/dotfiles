@@ -128,6 +128,7 @@ A `FAIL` from the login, the email check or the SSH key ends the stage with retu
 - The text is written to `~/.config/git/identity` through a temporary file in the same folder and a rename, as ADR-0010 does for `.env`.
   - The same content is one `OK`.
   - Missing or different content is one `CHANGED` after a read-back.
+- The file is never written inside the checkout. When `~/.config/git` resolves into it, the check reports that, and the apply refuses with one `FAIL` and writes nothing. A folder where the file belongs is one `FAIL` too (issue 83 decision 2).
 
 **Effective git values (D4).**
 
@@ -137,6 +138,7 @@ A `FAIL` from the login, the email check or the SSH key ends the stage with retu
   - `gpg.format` and `commit.gpgsign`, from the linked `home/.config/git/config`.
 - A value whose origin is one of those two files is one `OK`. The line names the key and the file, not the value.
 - A value from any other file, such as `~/.gitconfig`, is one `FAIL`. The line names the key, the value found and the file, with the remedy `remove it from that file, then re-run`. That file is never changed (FR-14.2).
+- A setting no file sets is one `FAIL` in a normal run, with the remedy to check that `~/.config/git/config` links into the repo and includes the identity file. In check mode, where nothing has been written yet, it is one `NOTE`, `checked once the run has written it`. A value from another file is a `FAIL` in check mode too (issue 83 decision 1).
 
 **Check mode (FR-16.1).**
 
@@ -194,3 +196,4 @@ A `FAIL` from the login, the email check or the SSH key ends the stage with retu
 | 1.0 | 2026-12-09 | Accepted (sprint 7, issue 80; sprint 7 decisions D1 to D5 and issue 80 decisions 1 to 5). |
 | 1.1 | 2026-12-09 | SSH key: the agent is checked before a key is generated, and a missing `~/.ssh` is created with mode 700 (issue 81 decisions 2 and 3). |
 | 1.2 | 2026-12-09 | A key `FAIL` ends the stage; login states other than `success`; the email `OK` names the account, not the address; registrations in check mode without the key scopes, and when the list fails (issue 82 decisions 1 to 3). |
+| 1.3 | 2026-12-10 | Identity file: never inside the checkout. Effective values: a setting no file sets, in both modes (issue 83 decisions 1 and 2). |

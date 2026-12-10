@@ -1,5 +1,6 @@
 # Fixture tests for the headers of the config files in PRD §8.3 (FR-8.5,
-# FR-8.6, NFR-4, PRD §8.3; sprint 6 issue 3; issue 74 decisions 1 and 3).
+# FR-8.6, NFR-4, PRD §8.3; sprint 6 issue 3; issue 74 decisions 1 and 3;
+# issue 83).
 # The files are data, so these tests read the real files. Every file in the
 # table must exist, name its tool in the first line of its header, and link
 # to a web page. A file whose §8.3 row requires no content must hold its
@@ -14,7 +15,7 @@ Describe 'config file headers'
 
   # One row per §8.3 file: the path under home/, the tool its header names,
   # the file's comment marker, and "header" when the file holds its header
-  # alone. Fields are separated by |. The git config joins in sprint 7.
+  # alone. Fields are separated by |.
   typeset -ga CONFIG_FILES=(
     '.zshrc|zsh|#|'
     '.zprofile|zsh|#|'
@@ -24,6 +25,7 @@ Describe 'config file headers'
     '.config/nvim/init.lua|Neovim|--|header'
     '.config/mise/config.toml|mise|#|'
     '.config/uv/uv.toml|uv|#|'
+    '.config/git/config|git|#|'
   )
 
   # header_lines <file> <marker>

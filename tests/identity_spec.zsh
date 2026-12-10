@@ -1,7 +1,8 @@
 # Fixture tests for modules/identity.zsh: the GitHub login, the email check,
-# the SSH key and its two registrations (FR-9.1 to FR-9.3, FR-9.5, FR-14.2,
-# FR-14.3, FR-15.8, FR-16.1, NFR-3, CR-18, CR-30, ADR-0012; issue 81
-# decisions 2 and 3; issue 82 decisions 1 to 4).
+# the SSH key, its two registrations, the git identity file and git's
+# effective values (FR-3.4, FR-9.1 to FR-9.5, FR-14.2, FR-14.3, FR-15.8,
+# FR-16.1, NFR-3, CR-18, CR-30, ADR-0012; issue 81 decisions 2 and 3; issue
+# 82 decisions 1 to 4; issue 83 decisions 1 and 2).
 # The real lib/log.zsh, lib/converge.zsh and lib/prompt.zsh are loaded, so
 # lines and counters are tested end to end. The clock, ssh-keygen, ssh-add
 # and gh are stand-ins, and HOME is a temporary folder. The stand-ins
@@ -14,6 +15,11 @@
 # apply is tested by calling converge with the module's three steps, the
 # passphrases coming from stdin. A whole first run, typed at a terminal,
 # runs in a pseudo-terminal (zsh/zpty).
+#
+# git is the real one, first on PATH. It reads only the temporary HOME: no
+# system file, no XDG_CONFIG_HOME and no GIT_CONFIG_GLOBAL. Each example
+# starts with the repo's git config linked into that HOME and the identity
+# file written, as a provisioned Mac has them.
 
 Describe 'modules/identity.zsh'
   Include "$SHELLSPEC_PROJECT_ROOT/lib/log.zsh"
@@ -43,6 +49,20 @@ Describe 'modules/identity.zsh'
   LOGIN_REMEDY='fix what gh reports above, then re-run'
   REG_REMEDY='check the login with gh auth status --hostname github.com, then re-run'
   SCOPES='write:public_key,write:ssh_signing_key'
+  GIT_NAME='Bacon'
+  IDENTITY="$FAKE_HOME/.config/git/identity"
+  SHARED="$SHELLSPEC_PROJECT_ROOT/home/.config/git/config"
+  FILE_OK='10:41:02  OK       [identity]        ~/.config/git/identity: already up to date — skipping'
+  FILE_CHANGED='10:41:02  CHANGED  [identity]        ~/.config/git/identity: written — verified'
+  FILE_REMEDY='~/.config/git must be a folder outside the repository that you can write to; fix it, then re-run'
+  NAME_OK='10:41:02  OK       [identity]        user.name: ~/.config/git/identity — verified'
+  EMAIL_GIT_OK='10:41:02  OK       [identity]        user.email: ~/.config/git/identity — verified'
+  SIGNINGKEY_OK='10:41:02  OK       [identity]        user.signingkey: ~/.config/git/identity — verified'
+  FORMAT_OK='10:41:02  OK       [identity]        gpg.format: ~/.config/git/config — verified'
+  GPGSIGN_OK='10:41:02  OK       [identity]        commit.gpgsign: ~/.config/git/config — verified'
+  UNSET_REMEDY='not set by any file — check that ~/.config/git/config links into the repo and includes ~/.config/git/identity, then re-run'
+  # What the temporary HOME holds once git is set up, as tree() lists it.
+  GIT_TREE=$'.config\n.config/git\n.config/git/config\n.config/git/identity'
 
   # The stand-ins. Each records its arguments in calls, joined by |, and
   # keeps its state as marker files in $WORK:
@@ -224,6 +244,8 @@ esac' > $WORK/bin/gh
 
   setup() {
     unset NO_COLOR CHECK_MODE SSH_STUB_TERMINAL GH_PROMPT_DISABLED GH_NO_UPDATE_NOTIFIER
+    unset XDG_CONFIG_HOME GIT_CONFIG_GLOBAL DOTFILES_GIT
+    export GIT_CONFIG_NOSYSTEM=1
     LOG_MODULE=provision; LOG_COUNTS=()
     rm -rf $WORK
     mkdir -p $FAKE_HOME/.ssh
@@ -238,9 +260,27 @@ esac' > $WORK/bin/gh
     gh_keys both
     : > $WORK/gh-calls
     HOME=$FAKE_HOME
-    typeset -gA INPUTS=( COMPUTER_NAME "$NAME" GIT_AUTHOR_EMAIL "$NOREPLY" )
+    DOTFILES_DIR=$SHELLSPEC_PROJECT_ROOT
+    DOTFILES_GIT=git
+    typeset -gA INPUTS=( COMPUTER_NAME "$NAME" GIT_AUTHOR_NAME "$GIT_NAME" GIT_AUTHOR_EMAIL "$NOREPLY" )
+    git_ready
   }
   BeforeEach 'setup'
+
+  # The repo's git config linked, as the dotfiles stage leaves it, and the
+  # identity file written for INPUTS, as an earlier run leaves it.
+  git_ready() {
+    mkdir -p $FAKE_HOME/.config/git
+    ln -s $SHARED $FAKE_HOME/.config/git/config
+    ( LOG_MODULE=identity; _identity_git_file ) > /dev/null
+  }
+
+  # The identity item and the git values, as the stage runs them.
+  git_file() { LOG_MODULE=identity; _identity_git_file }
+  git_values() { LOG_MODULE=identity; _identity_git_values }
+
+  # The identity file without its comment lines.
+  identity_body() { grep -v '^#' $IDENTITY }
 
   # A protected key pair on disk, as ssh-keygen would leave it.
   have_key() {
@@ -304,8 +344,14 @@ esac' > $WORK/bin/gh
       The line 4 of stdout should equal "$KEY_OK"
       The line 5 of stdout should equal "$AUTH_OK"
       The line 6 of stdout should equal "$SIGN_OK"
-      The line 7 of stdout should equal '10:41:02  ■        [identity]        finish — 0 changed · 5 ok · 0 failed'
-      The lines of stdout should equal 7
+      The line 7 of stdout should equal "$FILE_OK"
+      The line 8 of stdout should equal "$NAME_OK"
+      The line 9 of stdout should equal "$EMAIL_GIT_OK"
+      The line 10 of stdout should equal "$SIGNINGKEY_OK"
+      The line 11 of stdout should equal "$FORMAT_OK"
+      The line 12 of stdout should equal "$GPGSIGN_OK"
+      The line 13 of stdout should equal '10:41:02  ■        [identity]        finish — 0 changed · 11 ok · 0 failed'
+      The lines of stdout should equal 13
       The stderr should equal ''
       The value "$(calls)" should not include '-q'
       The value "$(calls)" should not include 'apple-use-keychain'
@@ -318,7 +364,8 @@ esac' > $WORK/bin/gh
       When call stage
       The status should equal 0
       The line 4 of stdout should equal "$KEY_OK"
-      The lines of stdout should equal 7
+      The line 7 of stdout should equal "$FILE_OK"
+      The lines of stdout should equal 13
     End
 
     It 'the check passes an empty passphrase only (FR-9.5)'
@@ -340,11 +387,11 @@ esac' > $WORK/bin/gh
       The line 4 of stdout should equal '10:41:02  DIFF     [identity]        ~/.ssh/id_ed25519: missing — would change'
       The line 5 of stdout should equal '10:41:02  DIFF     [identity]        GitHub authentication key: ~/.ssh/id_ed25519.pub does not exist yet — would change'
       The line 6 of stdout should equal '10:41:02  DIFF     [identity]        GitHub signing key: ~/.ssh/id_ed25519.pub does not exist yet — would change'
-      The lines of stdout should equal 7
+      The lines of stdout should equal 13
       The stdout should not include 'ACTION'
-      The value "$(tree)" should equal ''
+      The value "$(tree)" should equal "$GIT_TREE"
       The value "$(calls)" should equal $'ssh-add -l\nssh-add -l'
-      The value "$(counts)" should equal 'ok=2 changed=0 would_change=3 failed=0'
+      The value "$(counts)" should equal 'ok=8 changed=0 would_change=3 failed=0'
     End
 
     It 'a key not loaded: one DIFF; ssh-add never loads it'
@@ -363,7 +410,7 @@ esac' > $WORK/bin/gh
       The line 4 of stdout should equal "$BAIL"
       The line 5 of stdout should equal '10:41:02  ■        [identity]        finish — 0 changed · 2 ok · 0 failed'
       The stderr should equal ''
-      The value "$(tree)" should equal '.ssh'
+      The value "$(tree)" should equal "$GIT_TREE"$'\n.ssh'
       The value "$(calls)" should equal 'ssh-add -l'
     End
 
@@ -406,7 +453,8 @@ esac' > $WORK/bin/gh
       When call stage
       The status should equal 1
       The stderr should equal "10:41:02  FAIL     [identity]        ~/.ssh/id_ed25519: found only $2, left untouched — restore the other file or move this one aside, then re-run"
-      The value "$(tree)" should equal ".ssh
+      The value "$(tree)" should equal "$GIT_TREE
+.ssh
 ${2#\~/}"
       The value "$(calls)" should equal ''
         The stdout should include 'finish — 0 changed · 2 ok · 1 failed'
@@ -421,7 +469,7 @@ ${2#\~/}"
       The status should equal 1
       The stderr should equal '10:41:02  FAIL     [identity]        ~/.ssh/id_ed25519: no ssh agent is reachable — run from a terminal window on the Mac, then re-run'
       The stdout should include 'finish — 0 changed · 2 ok · 1 failed'
-      The value "$(tree)" should equal '.ssh'
+      The value "$(tree)" should equal "$GIT_TREE"$'\n.ssh'
     End
 
     It 'a key on disk: the same FAIL'
@@ -447,7 +495,7 @@ ${2#\~/}"
     The status should equal 1
     The stderr should include 'COMPUTER_NAME was not loaded, so the key would have no comment'
     The stdout should include 'finish — 0 changed · 2 ok · 1 failed'
-    The value "$(tree)" should equal '.ssh'
+    The value "$(tree)" should equal "$GIT_TREE"$'\n.ssh'
   End
 
   Describe 'the apply, passphrases from stdin'
@@ -705,7 +753,9 @@ ${2#\~/}"
       The status should equal 0
       The line 2 of stdout should equal '10:41:02  NOTE     [identity]        GitHub: checked once gh is installed'
       The line 3 of stdout should equal "$KEY_OK"
-      The lines of stdout should equal 4
+      The line 4 of stdout should equal "$FILE_OK"
+      The line 9 of stdout should equal "$GPGSIGN_OK"
+      The lines of stdout should equal 10
       The stderr should equal ''
     End
   End
@@ -770,8 +820,9 @@ ${2#\~/}"
       The status should equal 0
       The line 5 of stdout should equal '10:41:02  CHANGED  [identity]        GitHub authentication key: registered — verified'
       The line 6 of stdout should equal '10:41:02  CHANGED  [identity]        GitHub signing key: registered — verified'
-      The line 7 of stdout should equal '10:41:02  ■        [identity]        finish — 2 changed · 3 ok · 0 failed'
-      The line 8 of stdout should equal "gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|add|$KEY.pub|--type|authentication|--title|$NAME [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|add|$KEY.pub|--type|signing|--title|$NAME [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]"
+      The line 7 of stdout should equal "$FILE_OK"
+      The line 13 of stdout should equal '10:41:02  ■        [identity]        finish — 2 changed · 9 ok · 0 failed'
+      The line 14 of stdout should equal "gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|add|$KEY.pub|--type|authentication|--title|$NAME [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]/gh ssh-key|add|$KEY.pub|--type|signing|--title|$NAME [prompt=1 notifier=1]/gh ssh-key|list [prompt=1 notifier=1]"
       The stderr should equal ''
     End
 
@@ -809,7 +860,7 @@ ${2#\~/}"
       The stdout should not include 'CHANGED'
       The line 1 of stderr should equal "10:41:02  FAIL     [identity]        GitHub authentication key: expected registered, found not registered — $REG_REMEDY"
       The line 2 of stderr should equal "10:41:02  FAIL     [identity]        GitHub signing key: expected registered, found not registered — $REG_REMEDY"
-      The stdout should include 'finish — 0 changed · 3 ok · 2 failed'
+      The stdout should include 'finish — 0 changed · 9 ok · 2 failed'
     End
 
     It 'gh ssh-key add fails: one FAIL quoting gh'
@@ -817,7 +868,7 @@ ${2#\~/}"
       When call stage
       The status should equal 1
       The line 1 of stderr should equal "10:41:02  FAIL     [identity]        GitHub authentication key: gh ssh-key add: HTTP 422: key is already in use — $REG_REMEDY"
-      The stdout should include 'finish — 0 changed · 3 ok · 2 failed'
+      The stdout should include 'finish — 0 changed · 9 ok · 2 failed'
     End
 
     It 'gh ssh-key list fails: one FAIL quoting gh; nothing is added'
@@ -825,7 +876,7 @@ ${2#\~/}"
       When call stage
       The status should equal 1
       The line 1 of stderr should equal "10:41:02  FAIL     [identity]        GitHub authentication key: gh ssh-key list: HTTP 502: Bad Gateway — $REG_REMEDY"
-      The stdout should include 'finish — 0 changed · 3 ok · 2 failed'
+      The stdout should include 'finish — 0 changed · 9 ok · 2 failed'
       The value "$(gh_calls)" should not include 'ssh-key|add'
     End
 
@@ -840,11 +891,11 @@ ${2#\~/}"
 
     It 'COMPUTER_NAME missing with a key: one FAIL per registration naming the bug; nothing is added'
       gh_keys empty
-      INPUTS=( GIT_AUTHOR_EMAIL "$NOREPLY" )
+      INPUTS=( GIT_AUTHOR_NAME "$GIT_NAME" GIT_AUTHOR_EMAIL "$NOREPLY" )
       When call stage
       The status should equal 1
       The line 1 of stderr should equal '10:41:02  FAIL     [identity]        GitHub authentication key: COMPUTER_NAME was not loaded, so the key would have no title — this is a bug in bin/provision or modules/inputs.zsh'
-      The stdout should include 'finish — 0 changed · 3 ok · 2 failed'
+      The stdout should include 'finish — 0 changed · 9 ok · 2 failed'
       The value "$(gh_calls)" should not include 'ssh-key|add'
     End
   End
@@ -861,9 +912,10 @@ ${2#\~/}"
       The line 4 of stdout should equal "$KEY_OK"
       The line 5 of stdout should equal '10:41:02  DIFF     [identity]        GitHub authentication key: cannot be confirmed until the GitHub login is done — would change'
       The line 6 of stdout should equal '10:41:02  DIFF     [identity]        GitHub signing key: cannot be confirmed until the GitHub login is done — would change'
-      The lines of stdout should equal 7
+      The line 7 of stdout should equal "$FILE_OK"
+      The lines of stdout should equal 13
       The stderr should equal ''
-      The value "$(counts)" should equal 'ok=1 changed=0 would_change=3 failed=0'
+      The value "$(counts)" should equal 'ok=7 changed=0 would_change=3 failed=0'
       The value "$(gh_calls)" should not include 'auth|login'
       The value "$(gh_calls)" should not include 'api|user'
       The value "$(gh_calls)" should not include 'ssh-key'
@@ -911,8 +963,338 @@ ${2#\~/}"
       have_key; loaded
       When call stage
       The status should equal 0
-      The stdout should include 'finish — 0 changed · 5 ok · 0 failed'
+      The stdout should include 'finish — 0 changed · 11 ok · 0 failed'
       The value "$(gh_calls)" should not include 'show-token'
+    End
+  End
+
+  Describe 'the shared git config (FR-9.4, FR-8.6)'
+    # shared <key>: the value the repo's file sets, read by git itself.
+    shared() { git config --file $SHARED --get $1 }
+
+    Parameters
+      gpg.format      ssh
+      commit.gpgsign  true
+      include.path    '~/.config/git/identity'
+    End
+
+    It "sets $1 to $2"
+      When call shared $1
+      The stdout should equal "$2"
+    End
+  End
+
+  Describe 'the git identity file (FR-9.4, FR-3.4, ADR-0012)'
+    BeforeEach 'have_key; loaded'
+
+    It 'missing: written, then one CHANGED after the read-back (CR-18)'
+      rm $IDENTITY
+      When call git_file
+      The status should equal 0
+      The stdout should equal "$FILE_CHANGED"
+      The value "$(identity_body)" should equal "[user]
+	name = \"$GIT_NAME\"
+	email = \"$NOREPLY\"
+	signingkey = \"$FAKE_HOME/.ssh/id_ed25519.pub\""
+      The path "$IDENTITY.tmp" should not be exist
+      The value "$(counts)" should equal 'ok=0 changed=1 would_change=0 failed=0'
+    End
+
+    It 'the same content: one OK; the file is not rewritten'
+      # The file is dated 2020 first; a rewrite would date it now.
+      stamp() {
+        zmodload -F zsh/stat b:zstat
+        touch -t 202001010000 $IDENTITY
+        local before=$(zstat +mtime $IDENTITY)
+        git_file
+        [[ $(zstat +mtime $IDENTITY) == $before ]] && print -r -- 'not rewritten'
+      }
+      When call stamp
+      The line 1 of stdout should equal "$FILE_OK"
+      The line 2 of stdout should equal 'not rewritten'
+    End
+
+    It 'a new GIT_AUTHOR_NAME in .env: rewritten with it (FR-3.4)'
+      INPUTS[GIT_AUTHOR_NAME]='Bacon Two'
+      When call git_file
+      The stdout should equal "$FILE_CHANGED"
+      The value "$(identity_body)" should include $'\tname = "Bacon Two"'
+    End
+
+    It 'an edited file: rewritten from the template'
+      print -r -- '[user] name = Someone' >> $IDENTITY
+      When call git_file
+      The stdout should equal "$FILE_CHANGED"
+      The contents of file "$IDENTITY" should not include 'Someone'
+    End
+
+    Describe 'check mode (FR-16.1)'
+      BeforeEach 'CHECK_MODE=1'
+
+      It 'missing: one DIFF; nothing is written'
+        rm $IDENTITY
+        When call git_file
+        The stdout should equal '10:41:02  DIFF     [identity]        ~/.config/git/identity: missing — would change'
+        The path "$IDENTITY" should not be exist
+      End
+
+      It 'different: one DIFF; the file is untouched'
+        INPUTS[GIT_AUTHOR_NAME]='Bacon Two'
+        before() { print -r -- "$(<$IDENTITY)" }
+        kept=$(before)
+        When call git_file
+        The stdout should equal '10:41:02  DIFF     [identity]        ~/.config/git/identity: out of date — would change'
+        The contents of file "$IDENTITY" should equal "$kept"
+      End
+
+      It 'GIT_AUTHOR_NAME not in .env yet: one NOTE'
+        unset 'INPUTS[GIT_AUTHOR_NAME]'
+        When call git_file
+        The stdout should equal '10:41:02  NOTE     [identity]        ~/.config/git/identity: checked once GIT_AUTHOR_NAME is set in .env'
+      End
+    End
+
+    It 'GIT_AUTHOR_NAME not loaded in a normal run: one FAIL naming the bug; nothing is written'
+      rm $IDENTITY
+      unset 'INPUTS[GIT_AUTHOR_NAME]'
+      When call git_file
+      The status should equal 1
+      The stderr should equal '10:41:02  FAIL     [identity]        ~/.config/git/identity: GIT_AUTHOR_NAME was not loaded — this is a bug in bin/provision or modules/inputs.zsh'
+      The path "$IDENTITY" should not be exist
+    End
+
+    Describe 'values are put in as text, never run (ADR-0012)'
+      It 'a name with a backslash, quotes, # and ; is quoted, and git reads it back whole'
+        INPUTS[GIT_AUTHOR_NAME]='Ba\con "B" #1; x'
+        read_back() { git_file > /dev/null; git -C / config --get user.name }
+        When call read_back
+        The stdout should equal 'Ba\con "B" #1; x'
+        The value "$(identity_body)" should include $'\tname = "Ba\\\\con \\"B\\" #1; x"'
+      End
+
+      It 'command substitution and parameters in a name stay text'
+        INPUTS[GIT_AUTHOR_NAME]='$(touch '$WORK'/ran) `touch '$WORK'/ran` ${HOME}'
+        read_back() { git_file > /dev/null; git -C / config --get user.name }
+        When call read_back
+        The stdout should equal "\$(touch $WORK/ran) \`touch $WORK/ran\` \${HOME}"
+        The path "$WORK/ran" should not be exist
+      End
+    End
+
+    Describe 'a placeholder left over: one FAIL naming it; nothing is written'
+      It 'an unknown placeholder in the template'
+        mkdir -p $WORK/checkout/templates
+        print -r -- $'[user]\n\tname = {{GIT_AUTHOR_NAME}}\n\tother = {{OTHER}}' > $WORK/checkout/templates/git-identity.tmpl
+        DOTFILES_DIR=$WORK/checkout
+        rm $IDENTITY
+        When call git_file
+        The status should equal 1
+        The stderr should start with '10:41:02  FAIL     [identity]        ~/.config/git/identity: {{OTHER}} is left after filling templates/git-identity.tmpl'
+        The path "$IDENTITY" should not be exist
+      End
+
+      It 'a placeholder inside a name is never filled'
+        INPUTS[GIT_AUTHOR_NAME]='{{SIGNING_KEY}}'
+        When call git_file
+        The status should equal 1
+        The stderr should include '{{SIGNING_KEY}} is left after filling'
+        The contents of file "$IDENTITY" should include "name = \"$GIT_NAME\""
+      End
+    End
+
+    It 'the template missing: one FAIL'
+      mkdir -p $WORK/checkout
+      DOTFILES_DIR=$WORK/checkout
+      When call git_file
+      The status should equal 1
+      The stderr should equal '10:41:02  FAIL     [identity]        ~/.config/git/identity: templates/git-identity.tmpl is missing — restore it with git checkout -- templates/git-identity.tmpl, then re-run'
+    End
+
+    It 'a folder where the file belongs: one FAIL; the folder is untouched'
+      rm $IDENTITY; mkdir -p $IDENTITY/inside
+      When call git_file
+      The status should equal 1
+      The stderr should equal "10:41:02  FAIL     [identity]        ~/.config/git/identity: found a folder, left untouched — $FILE_REMEDY"
+      The path "$IDENTITY/inside" should be directory
+    End
+
+    Describe '~/.config/git leading into the checkout (issue 83 decision 2)'
+      inrepo() {
+        mkdir -p $WORK/checkout/templates $WORK/checkout/home/.config/git
+        cp $SHELLSPEC_PROJECT_ROOT/templates/git-identity.tmpl $WORK/checkout/templates/
+        DOTFILES_DIR=$WORK/checkout
+        rm -rf $FAKE_HOME/.config/git
+        ln -s $WORK/checkout/home/.config/git $FAKE_HOME/.config/git
+      }
+      BeforeEach 'inrepo'
+
+      It 'a normal run: one FAIL; nothing is written into the checkout'
+        When call git_file
+        The status should equal 1
+        The stderr should equal "10:41:02  FAIL     [identity]        ~/.config/git/identity: ~/.config/git leads into the repository, left untouched — $FILE_REMEDY"
+        The path "$WORK/checkout/home/.config/git/identity" should not be exist
+      End
+
+      It 'check mode: one DIFF naming it'
+        CHECK_MODE=1
+        When call git_file
+        The stdout should equal '10:41:02  DIFF     [identity]        ~/.config/git/identity: ~/.config/git leads into the repository — would change'
+      End
+    End
+
+    It 'a first run: the stage writes the file, then every setting is OK'
+      rm $IDENTITY
+      When call stage
+      The status should equal 0
+      The line 7 of stdout should equal "$FILE_CHANGED"
+      The line 8 of stdout should equal "$NAME_OK"
+      The line 13 of stdout should equal '10:41:02  ■        [identity]        finish — 1 changed · 10 ok · 0 failed'
+    End
+
+    It 'gh missing in check mode: the file is still checked'
+      DOTFILES_GH=$WORK/nowhere/gh
+      CHECK_MODE=1
+      rm $IDENTITY
+      When call stage
+      The status should equal 0
+      The line 4 of stdout should equal '10:41:02  DIFF     [identity]        ~/.config/git/identity: missing — would change'
+    End
+
+    It 'a registration FAIL does not stop it'
+      gh_keys empty; : > $WORK/gh-add-fails
+      rm $IDENTITY
+      When call stage
+      The status should equal 1
+      The stdout should include "$FILE_CHANGED"
+      The stderr should include 'GitHub signing key: gh ssh-key add'
+    End
+  End
+
+  Describe "git's effective values (D4; issue 83 decision 1)"
+    It 'each owned setting from its file: one OK naming the file'
+      When call git_values
+      The status should equal 0
+      The line 1 of stdout should equal "$NAME_OK"
+      The line 2 of stdout should equal "$EMAIL_GIT_OK"
+      The line 3 of stdout should equal "$SIGNINGKEY_OK"
+      The line 4 of stdout should equal "$FORMAT_OK"
+      The line 5 of stdout should equal "$GPGSIGN_OK"
+      The lines of stdout should equal 5
+      The stdout should not include "$NOREPLY"
+    End
+
+    It '~/.gitconfig overrides the name and email: one FAIL each naming the value and the file; ~/.gitconfig is untouched (FR-14.2)'
+      print -r -- $'[user]\n\tname = Old Name\n\temail = old@example.com' > $FAKE_HOME/.gitconfig
+      When call git_values
+      The status should equal 1
+      The line 1 of stderr should equal "10:41:02  FAIL     [identity]        user.name: 'Old Name' from ~/.gitconfig overrides ~/.config/git/identity — remove it from that file, then re-run"
+      The line 2 of stderr should equal "10:41:02  FAIL     [identity]        user.email: 'old@example.com' from ~/.gitconfig overrides ~/.config/git/identity — remove it from that file, then re-run"
+      The lines of stderr should equal 2
+      The line 1 of stdout should equal "$SIGNINGKEY_OK"
+      The contents of file "$FAKE_HOME/.gitconfig" should equal $'[user]\n\tname = Old Name\n\temail = old@example.com'
+    End
+
+    It '~/.gitconfig turns signing off: one FAIL'
+      print -r -- $'[commit]\n\tgpgsign = false' > $FAKE_HOME/.gitconfig
+      When call git_values
+      The status should equal 1
+      The stderr should equal "10:41:02  FAIL     [identity]        commit.gpgsign: 'false' from ~/.gitconfig overrides ~/.config/git/config — remove it from that file, then re-run"
+      The line 4 of stdout should equal "$FORMAT_OK"
+      The lines of stdout should equal 4
+    End
+
+    It "a repository's own config does not take part: git is asked from /"
+      mkdir -p $WORK/project
+      in_project() {
+        git -C $WORK/project init -q
+        git -C $WORK/project config user.name 'Project Name'
+        cd $WORK/project && git_values
+      }
+      When call in_project
+      The line 1 of stdout should equal "$NAME_OK"
+    End
+
+    Describe 'nothing sets them'
+      BeforeEach 'rm $FAKE_HOME/.config/git/config'
+
+      It 'a normal run: one FAIL per setting'
+        When call git_values
+        The status should equal 1
+        The line 1 of stderr should equal "10:41:02  FAIL     [identity]        user.name: $UNSET_REMEDY"
+        The line 5 of stderr should equal "10:41:02  FAIL     [identity]        commit.gpgsign: $UNSET_REMEDY"
+        The lines of stderr should equal 5
+      End
+
+      It 'check mode: one NOTE per setting'
+        CHECK_MODE=1
+        When call git_values
+        The status should equal 0
+        The line 1 of stdout should equal '10:41:02  NOTE     [identity]        user.name: checked once the run has written it'
+        The lines of stdout should equal 5
+        The stderr should equal ''
+      End
+    End
+
+    It 'git missing: one FAIL'
+      DOTFILES_GIT=$WORK/nowhere/git
+      When call git_values
+      The status should equal 1
+      The stderr should equal "10:41:02  FAIL     [identity]        git: not found (looked for '$WORK/nowhere/git') — check that the Brewfile lists git, then re-run"
+    End
+
+    Describe 'git answers something else: one FAIL quoting it'
+      # fake_git <script body>: a stand-in for git.
+      fake_git() {
+        print -r -- $'#!/bin/zsh -f\n'"$1" > $WORK/bin/git
+        chmod +x $WORK/bin/git
+        DOTFILES_GIT=$WORK/bin/git
+      }
+
+      It 'an answer without a scope, an origin and a value'
+        fake_git 'print -r -- weird'
+        When call _identity_git_value $WORK/bin/git user.name $IDENTITY
+        The status should equal 1
+        The stderr should equal "10:41:02  FAIL     [provision]       user.name: git config answered 'weird', not a scope, an origin and a value — run git config --show-scope --show-origin --get user.name, check what it prints, then re-run"
+      End
+
+      It 'an error'
+        fake_git 'print -u2 -r -- "fatal: bad config line 3"; exit 128'
+        When call _identity_git_value $WORK/bin/git user.name $IDENTITY
+        The status should equal 1
+        The stderr should equal '10:41:02  FAIL     [provision]       user.name: git config: fatal: bad config line 3 — fix what git reports, then re-run'
+      End
+    End
+  End
+
+  Describe '_identity_render and _identity_quote (pure)'
+    It 'fills every placeholder, each value quoted'
+      When call _identity_render $'{{GIT_AUTHOR_NAME}}|{{GIT_AUTHOR_EMAIL}}|{{SIGNING_KEY}}\n' 'A "b"' 'e@x' '/k.pub'
+      The status should be success
+      The variable REPLY should equal $'"A \\"b\\""|"e@x"|"/k.pub"\n'
+    End
+
+    It 'names the first placeholder left over'
+      When call _identity_render $'{{ONE}} {{TWO}}\n' n e k
+      The status should equal 1
+      The variable REPLY should equal '{{ONE}}'
+    End
+
+    It 'names an unclosed placeholder up to the end of its line'
+      When call _identity_render $'x {{open\nnext }}\n' n e k
+      The status should equal 1
+      The variable REPLY should equal '{{open}}'
+    End
+
+    Parameters
+      'plain'    '"plain"'
+      'a\b'      '"a\\b"'
+      'say "hi"' '"say \"hi\""'
+      '# ; ok'   '"# ; ok"'
+    End
+
+    It "quotes [$1] as [$2]"
+      When call _identity_quote "$1"
+      The variable REPLY should equal "$2"
     End
   End
 
@@ -937,8 +1319,8 @@ ${2#\~/}"
 source ${(q)root}/lib/prompt.zsh; source ${(q)root}/modules/identity.zsh
 _log_now() { REPLY=10:41:02 }; HOME=${(q)FAKE_HOME}; CHECK_MODE=0
 DOTFILES_SSH_KEYGEN=${(q)DOTFILES_SSH_KEYGEN}; DOTFILES_SSH_ADD=${(q)DOTFILES_SSH_ADD}
-DOTFILES_GH=${(q)DOTFILES_GH}
-typeset -A INPUTS=( COMPUTER_NAME ${(q)NAME} GIT_AUTHOR_EMAIL ${(q)NOREPLY} )
+DOTFILES_GH=${(q)DOTFILES_GH}; DOTFILES_DIR=${(q)SHELLSPEC_PROJECT_ROOT}
+typeset -A INPUTS=( COMPUTER_NAME ${(q)NAME} GIT_AUTHOR_NAME ${(q)GIT_NAME} GIT_AUTHOR_EMAIL ${(q)NOREPLY} )
 mod_identity_run; print -r -- rc=\$?"
     zpty -e idpty "NO_COLOR=1 SSH_STUB_TERMINAL=allowed /bin/zsh -f -c ${(qq)inner}"
     for answer in "$@"; do
@@ -976,7 +1358,7 @@ mod_identity_run; print -r -- rc=\$?"
       When call pty_run $SECRET $SECRET $SECRET
       The stdout should include '10:41:02  ACTION   [identity]        ~/.ssh/id_ed25519: type a new passphrase'
       The stdout should include '10:41:02  CHANGED  [identity]        ~/.ssh/id_ed25519: applied — verified'
-      The stdout should include 'finish — 1 changed · 4 ok · 0 failed'
+      The stdout should include 'finish — 1 changed · 10 ok · 0 failed'
       The stdout should not include 'did not appear within 30 s'
       The stdout should include 'rc=0'
       The stdout should not include "$SECRET"
@@ -1000,7 +1382,7 @@ mod_identity_run; print -r -- rc=\$?"
       The stdout should include '10:41:02  CHANGED  [identity]        GitHub login: applied — verified'
       The stdout should include "$EMAIL_OK"
       The stdout should include '10:41:02  CHANGED  [identity]        ~/.ssh/id_ed25519: applied — verified'
-      The stdout should include 'finish — 2 changed · 3 ok · 0 failed'
+      The stdout should include 'finish — 2 changed · 9 ok · 0 failed'
       The stdout should not include 'did not appear within 30 s'
       The stdout should include 'rc=0'
       The stdout should not include "$SECRET"
@@ -1163,6 +1545,12 @@ mod_identity_run; print -r -- rc=\$?"
       default_gh() { /bin/zsh -f -c "unset DOTFILES_GH; source ${(q)SHELLSPEC_PROJECT_ROOT}/modules/identity.zsh; print -r -- \$DOTFILES_GH" }
       When call default_gh
       The stdout should equal 'gh'
+    End
+
+    It 'looks git up on PATH by default'
+      default_git() { /bin/zsh -f -c "unset DOTFILES_GIT; source ${(q)SHELLSPEC_PROJECT_ROOT}/modules/identity.zsh; print -r -- \$DOTFILES_GIT" }
+      When call default_git
+      The stdout should equal 'git'
     End
 
     # Code lines only: comments may describe what the code never does.
