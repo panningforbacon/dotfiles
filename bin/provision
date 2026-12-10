@@ -60,6 +60,7 @@ typeset -ga PROVISION_STAGES=(
   brew
   runtimes
   dotfiles
+  identity
   defaults
 )
 
