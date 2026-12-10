@@ -2,9 +2,9 @@
 # modules/identity.zsh: the identity stage.
 # Sourced by bin/provision; not executed on its own.
 #
-# It manages this Mac's GitHub login, its SSH key and the key's two
-# registrations on GitHub, in that order, and checks that GIT_AUTHOR_EMAIL
-# is the account's no-reply address.
+# It manages this Mac's GitHub login, its SSH key, the key's two
+# registrations on GitHub and the git identity file, in that order, and
+# checks that GIT_AUTHOR_EMAIL is the account's no-reply address.
 #
 # The key is ~/.ssh/id_ed25519, with its passphrase stored in the Keychain
 # and the key loaded in the agent. A missing key is generated with the
@@ -17,8 +17,15 @@
 # is. Every other gh call is captured. Nothing here needs root, and nothing
 # here writes .env.
 #
+# The git identity file, ~/.config/git/identity, is the repo's template
+# filled with the name and email from .env and the public key's path. The
+# values are put in as text and never run. The file is replaced by a
+# rename, and never inside the repository. Then git is asked which file
+# each identity and signing setting comes from. A setting from any other
+# file fails, and that file is left untouched.
+#
 # at source: defines DOTFILES_SSH_KEYGEN, DOTFILES_SSH_ADD, DOTFILES_GH,
-#   IDENTITY_LOGIN_FILTER and the functions; runs nothing.
+#   DOTFILES_GIT, IDENTITY_LOGIN_FILTER and the functions; runs nothing.
 # calls:
 #   mod_identity_run
 #   └── _identity_items
@@ -26,14 +33,17 @@
 #       ├── _identity_email
 #       ├── _identity_check_mode
 #       ├── _identity_ssh_key
-#       └── _identity_register
+#       ├── _identity_register
+#       ├── _identity_git_file
+#       └── _identity_git_values
 #   passed by name to converge: the check, apply and verify steps of the
-#   login, the key and the two registrations
+#   login, the key, the two registrations and the identity file
 # outside: log_start, log, log_finish, converge, bail.
 # contract: mod_identity_run returns 0 when no item failed, 1 after a FAIL,
 #   2 after a bail-out. Helpers answer through $REPLY.
 # globals: defines and reads DOTFILES_SSH_KEYGEN, DOTFILES_SSH_ADD,
-#   DOTFILES_GH and IDENTITY_LOGIN_FILTER; reads HOME, INPUTS and CHECK_MODE.
+#   DOTFILES_GH, DOTFILES_GIT and IDENTITY_LOGIN_FILTER; reads HOME, INPUTS,
+#   CHECK_MODE and DOTFILES_DIR.
 
 # Apple's tools, by full path. Homebrew's OpenSSH lacks the Keychain
 # options. Tests point these at stand-ins.
@@ -44,6 +54,10 @@ typeset -g DOTFILES_SSH_ADD=${DOTFILES_SSH_ADD:-/usr/bin/ssh-add}
 # puts Homebrew's gh on PATH. Tests point this at a stand-in.
 # idiom: ${name:-word} expands to word when name is unset or empty.
 typeset -g DOTFILES_GH=${DOTFILES_GH:-gh}
+
+# The git command, looked up on PATH the same way. Tests point this at a
+# stand-in when git's answer must be one git would not give.
+typeset -g DOTFILES_GIT=${DOTFILES_GIT:-git}
 
 # The jq filter gh applies to its login status. It prints one line for the
 # active github.com account, its fields separated by tabs: state, token
@@ -97,12 +111,18 @@ _identity_items() {
   _identity_ssh_key || return $?
 
   # Register the key.
-  [[ -n $gh ]] || return 0
-  local type
+  # Without gh, only check mode gets here, and nothing can be listed.
   local -i failed=0
-  for type in authentication signing; do
-    _identity_register $gh $login $type || failed=1
-  done
+  if [[ -n $gh ]]; then
+    local type
+    for type in authentication signing; do
+      _identity_register $gh $login $type || failed=1
+    done
+  fi
+
+  # Write the git identity, then ask git where its values come from.
+  _identity_git_file || failed=1
+  _identity_git_values || failed=1
   return $failed
 }
 
@@ -714,4 +734,258 @@ _identity_gh() {
   local gh=$1
   shift
   GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 $gh "$@" </dev/null
+}
+
+# The git identity file item. Returns 0, or 1 after a FAIL.
+# The text is filled in before converge, so a template that cannot be
+# filled writes nothing, in check mode too.
+_identity_git_file() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local subject='~/.config/git/identity' file=$HOME/.config/git/identity
+  local template=$DOTFILES_DIR/templates/git-identity.tmpl
+  local remedy='~/.config/git must be a folder outside the repository that you can write to; fix it, then re-run'
+  local key
+
+  # Make sure the values were loaded.
+  # In check mode a key may simply be missing from .env. In a normal run
+  # the inputs stage has set both, so a missing one is a bug.
+  for key in GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL; do
+    # idiom: ${+name} is 1 when name is set and 0 when it is not. The array
+    # is tested before its subscript, which NO_UNSET would refuse.
+    if ! (( ${+INPUTS} )) || ! (( ${+INPUTS[$key]} )) || [[ -z ${INPUTS[$key]} ]]; then
+      if _identity_check_mode; then
+        log NOTE $subject "checked once $key is set in .env"
+        return 0
+      fi
+      log FAIL $subject "$key was not loaded — this is a bug in bin/provision or modules/inputs.zsh"
+      return 1
+    fi
+  done
+
+  # Read the template.
+  # idiom: the zsh/mapfile module exposes files as the associative array
+  # mapfile, keyed by path. Unlike $(<file), it keeps the final newline.
+  if [[ ! -f $template || ! -r $template ]]; then
+    log FAIL $subject 'templates/git-identity.tmpl is missing — restore it with git checkout -- templates/git-identity.tmpl, then re-run'
+    return 1
+  fi
+  zmodload zsh/mapfile
+  local text=${mapfile[$template]}
+
+  # Fill it in.
+  if ! _identity_render "$text" ${INPUTS[GIT_AUTHOR_NAME]} ${INPUTS[GIT_AUTHOR_EMAIL]} $HOME/.ssh/id_ed25519.pub; then
+    log FAIL $subject "$REPLY is left after filling templates/git-identity.tmpl, which may hold only {{GIT_AUTHOR_NAME}}, {{GIT_AUTHOR_EMAIL}} and {{SIGNING_KEY}} — fix the template, or the value in .env, then re-run"
+    return 1
+  fi
+  text=$REPLY
+
+  # Converge.
+  converge $subject 'up to date' $remedy \
+    _identity_git_file_check _identity_git_file_apply _identity_git_file_verify \
+    $file $text $DOTFILES_DIR
+}
+
+# _identity_render <template> <name> <email> <signing key path>
+# Puts the filled template into $REPLY and returns 0. Returns 1 with the
+# first placeholder left over in $REPLY. The name goes in last, so a {{ in
+# a name is left over rather than filled.
+_identity_render() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local text=$1
+
+  # Fill in each placeholder.
+  # idiom: ${var//pattern/repl} replaces every match. The braces are
+  # escaped so the pattern matches them as characters. A value from a
+  # parameter is put in as it is: nothing inside it is expanded or run.
+  _identity_quote $4
+  text=${text//\{\{SIGNING_KEY\}\}/$REPLY}
+  _identity_quote $3
+  text=${text//\{\{GIT_AUTHOR_EMAIL\}\}/$REPLY}
+  _identity_quote $2
+  text=${text//\{\{GIT_AUTHOR_NAME\}\}/$REPLY}
+
+  # Refuse anything left over.
+  # The FAIL names the first one, cut at its }} or at the end of its line.
+  # idiom: ${text#*'{{'} removes the shortest start that ends in {{, and
+  # ${rest%%'}}'*} the longest end that starts with }}.
+  if [[ $text == *'{{'* ]]; then
+    local rest=${text#*'{{'}
+    rest=${rest%%'}}'*}
+    REPLY="{{${rest%%$'\n'*}}}"
+    return 1
+  fi
+  REPLY=$text
+}
+
+# _identity_quote <value>
+# Puts the value into $REPLY as a git config quoted string: inside double
+# quotes, with a backslash before every backslash and every double quote.
+# Unquoted, a # or ; in a name would start a comment and cut the name off.
+_identity_quote() {
+  emulate -L zsh
+  # idiom: in ${v//\\/\\\\}, the pattern \\ is one backslash and the
+  # replacement \\\\ is two.
+  local value=${1//\\/\\\\}
+  REPLY="\"${value//\"/\\\"}\""
+}
+
+# The three identity file steps. Each runs in a subshell and receives
+# <file> <text> <checkout>.
+
+# Prints the file's state. Returns 0 only when it holds exactly the text.
+_identity_git_file_check() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local file=$1 text=$2 repo=$3
+  if _identity_in_repo ${file:h} $repo; then
+    print -r -- '~/.config/git leads into the repository'
+    return 1
+  fi
+  # idiom: -e follows symlinks and so misses a dangling one; -L catches it.
+  if [[ ! -e $file && ! -L $file ]]; then
+    print -r -- missing
+    return 1
+  fi
+  if [[ -d $file ]]; then
+    print -r -- 'a folder'
+    return 1
+  fi
+  zmodload zsh/mapfile
+  # Quoted, so the content is compared as text, not as a pattern.
+  if [[ -f $file && ${mapfile[$file]} == "$text" ]]; then
+    print -r -- 'up to date'
+    return 0
+  fi
+  print -r -- 'out of date'
+  return 1
+}
+
+# Writes the text to a temporary file beside the target, then renames it
+# over the target. A rename replaces the file in one step, so an
+# interrupted write leaves the old file, never half a file.
+_identity_git_file_apply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local file=$1 text=$2 repo=$3
+  local tmp=$file.tmp
+
+  # Refuse.
+  # Written into the repository, the file would show in git status. A
+  # rename onto a folder would put the file inside it.
+  if _identity_in_repo ${file:h} $repo; then
+    print -r -- '~/.config/git leads into the repository, left untouched'
+    return 1
+  fi
+  if [[ -d $file ]]; then
+    print -r -- 'found a folder, left untouched'
+    return 1
+  fi
+
+  # Create the folder.
+  mkdir -p -- ${file:h} || return 1
+
+  # Write, then rename.
+  # idiom: { try } always { finally }. The always block runs however the
+  # try block ends, so the temporary file never outlives this function.
+  {
+    # idiom: print -rn prints without a trailing newline; the text already
+    # ends with one.
+    print -rn -- "$text" > $tmp || return 1
+    mv -f -- $tmp $file || return 1
+  } always {
+    rm -f -- $tmp
+  }
+  print -r -- written
+}
+
+# Prints the state found. Returns 0 only when the file holds the text.
+_identity_git_file_verify() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  _identity_git_file_check "$@"
+}
+
+# _identity_in_repo <path> <checkout>
+# Returns 0 when the path, with every symlink resolved, is the checkout or
+# lies inside it.
+_identity_in_repo() {
+  emulate -L zsh
+  # idiom: :A makes a path absolute and resolves every symlink in it.
+  local target=${1:A} repo=${2:A}
+  # Quoted, so the checkout's path is matched as text, not as a pattern.
+  [[ $target == "$repo" || $target == "$repo"/* ]]
+}
+
+# The effective git values: for each setting the run owns, the file git
+# takes it from. Returns 0, or 1 after a FAIL.
+_identity_git_values() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local git identity=$HOME/.config/git/identity shared=$HOME/.config/git/config
+
+  # Find git.
+  if ! git=$(whence -p -- $DOTFILES_GIT); then
+    log FAIL git "not found (looked for '$DOTFILES_GIT') — check that the Brewfile lists git, then re-run"
+    return 1
+  fi
+
+  # Ask git, one setting at a time.
+  local key
+  local -i failed=0
+  for key in user.name user.email user.signingkey; do
+    _identity_git_value $git $key $identity || failed=1
+  done
+  for key in gpg.format commit.gpgsign; do
+    _identity_git_value $git $key $shared || failed=1
+  done
+  return $failed
+}
+
+# _identity_git_value <git> <key> <owning file>
+# One line for one setting: OK when git takes it from the owning file, a
+# FAIL when another file sets it, and a FAIL when nothing does. In check
+# mode an unset setting is a NOTE instead, because the run has not written
+# it yet. Returns 0, or 1 after a FAIL.
+# The OK line names the file, not the value. The FAIL line shows the value,
+# because the user needs it to find the line to remove.
+_identity_git_value() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local git=$1 key=$2 owner=$3 output
+  local -i rc=0
+
+  # Ask git.
+  # -C / runs git as if started in /, so no repository's own config takes
+  # part. git prints scope, origin and value, separated by tabs, and exits
+  # 1 with nothing printed when no file sets the key.
+  output=$($git -C / config --show-scope --show-origin --get $key 2>&1) || rc=$?
+
+  # Report a setting no file sets.
+  if (( rc == 1 )) && [[ -z $output ]]; then
+    if _identity_check_mode; then
+      log NOTE $key 'checked once the run has written it'
+      return 0
+    fi
+    log FAIL $key 'not set by any file — check that ~/.config/git/config links into the repo and includes ~/.config/git/identity, then re-run'
+    return 1
+  fi
+  if (( rc != 0 )); then
+    log FAIL $key "git config: ${output//$'\n'/; } — fix what git reports, then re-run"
+    return 1
+  fi
+
+  # Split the answer.
+  # idiom: (ps:\t:) splits at tabs. A value that holds a tab is joined back
+  # by (pj:\t:), which joins with a tab.
+  local -a fields=( "${(@ps:\t:)output}" )
+  if (( $#fields < 3 )); then
+    log FAIL $key "git config answered '${output//$'\n'/; }', not a scope, an origin and a value — run git config --show-scope --show-origin --get $key, check what it prints, then re-run"
+    return 1
+  fi
+  local origin=$fields[2] value=${(pj:\t:)fields[3,-1]}
+
+  # Compare the origin.
+  # idiom: ${(D)name} rewrites a leading $HOME as ~.
+  if [[ $origin == "file:$owner" ]]; then
+    log OK $key "${(D)owner} — verified"
+    return 0
+  fi
+  local where=${origin#file:}
+  log FAIL $key "'${value//$'\n'/; }' from ${(D)where} overrides ${(D)owner} — remove it from that file, then re-run"
+  return 1
 }

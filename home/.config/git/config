@@ -1,0 +1,10 @@
+# git config, shared by every Mac: commits are signed with the Mac's SSH key.
+# Settings reference: https://git-scm.com/docs/git-config
+# The name, the email and the signing key are in ~/.config/git/identity,
+# which the run writes on each Mac from .env.
+[gpg]
+	format = ssh
+[commit]
+	gpgsign = true
+[include]
+	path = ~/.config/git/identity
