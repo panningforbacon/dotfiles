@@ -2,48 +2,109 @@
 # modules/identity.zsh: the identity stage.
 # Sourced by bin/provision; not executed on its own.
 #
-# It manages one item: this Mac's SSH key, ~/.ssh/id_ed25519, with its
-# passphrase stored in the Keychain and the key loaded in the agent. A
-# missing key is generated with the computer name as its comment. The
-# passphrase is typed only into the prompts of ssh-keygen and ssh-add,
-# which reach the terminal as they are and do not echo. This file never
-# reads it, never passes it as an argument and never writes it anywhere.
-# A key file is never overwritten. Nothing here needs root.
+# It manages this Mac's GitHub login, its SSH key and the key's two
+# registrations on GitHub, in that order, and checks that GIT_AUTHOR_EMAIL
+# is the account's no-reply address.
 #
-# at source: defines DOTFILES_SSH_KEYGEN, DOTFILES_SSH_ADD and the
-#   functions; runs nothing.
+# The key is ~/.ssh/id_ed25519, with its passphrase stored in the Keychain
+# and the key loaded in the agent. A missing key is generated with the
+# computer name as its comment. The passphrase is typed only into the
+# prompts of ssh-keygen and ssh-add, which reach the terminal as they are
+# and do not echo. This file never reads it, never passes it as an argument
+# and never writes it anywhere. A key file is never overwritten.
+#
+# The login runs gh's browser flow, whose output reaches the terminal as it
+# is. Every other gh call is captured. Nothing here needs root, and nothing
+# here writes .env.
+#
+# at source: defines DOTFILES_SSH_KEYGEN, DOTFILES_SSH_ADD, DOTFILES_GH,
+#   IDENTITY_LOGIN_FILTER and the functions; runs nothing.
 # calls:
 #   mod_identity_run
-#   └── _identity_ssh_key
-#       ├── _identity_key_state
-#       │   ├── _identity_agent_list
-#       │   ├── _identity_fingerprint
-#       │   └── _identity_agent_has
-#       ├── _identity_computer_name
-#       └── _identity_check_mode
-#   passed by name to converge: _identity_key_check, _identity_key_apply
-#   and _identity_key_verify; check and verify use _identity_key_state
+#   └── _identity_items
+#       ├── _identity_login
+#       ├── _identity_email
+#       ├── _identity_check_mode
+#       ├── _identity_ssh_key
+#       └── _identity_register
+#   passed by name to converge: the check, apply and verify steps of the
+#   login, the key and the two registrations
 # outside: log_start, log, log_finish, converge, bail.
 # contract: mod_identity_run returns 0 when no item failed, 1 after a FAIL,
 #   2 after a bail-out. Helpers answer through $REPLY.
-# globals: defines and reads DOTFILES_SSH_KEYGEN and DOTFILES_SSH_ADD;
-#   reads HOME, INPUTS and CHECK_MODE.
+# globals: defines and reads DOTFILES_SSH_KEYGEN, DOTFILES_SSH_ADD,
+#   DOTFILES_GH and IDENTITY_LOGIN_FILTER; reads HOME, INPUTS and CHECK_MODE.
 
 # Apple's tools, by full path. Homebrew's OpenSSH lacks the Keychain
 # options. Tests point these at stand-ins.
 typeset -g DOTFILES_SSH_KEYGEN=${DOTFILES_SSH_KEYGEN:-/usr/bin/ssh-keygen}
 typeset -g DOTFILES_SSH_ADD=${DOTFILES_SSH_ADD:-/usr/bin/ssh-add}
 
+# The gh command: a name looked up on PATH, or a full path. The brew stage
+# puts Homebrew's gh on PATH. Tests point this at a stand-in.
+# idiom: ${name:-word} expands to word when name is unset or empty.
+typeset -g DOTFILES_GH=${DOTFILES_GH:-gh}
+
+# The jq filter gh applies to its login status. It prints one line for the
+# active github.com account, its fields separated by tabs: state, token
+# source, login and scopes. Logged out, it prints nothing. gh runs the
+# filter itself, so this file never parses JSON.
+typeset -g IDENTITY_LOGIN_FILTER='.hosts["github.com"][]? | select(.active) | [.state, .tokenSource, .login, .scopes] | @tsv'
+
 mod_identity_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   log_start identity
   local -i rc=0
-  _identity_ssh_key || rc=$?
+  _identity_items || rc=$?
   log_finish
   return $rc
 }
 
 # Private helpers.
+
+# Runs the items in order. Returns 0, 1 after a FAIL, or 2 after a
+# bail-out. A FAIL from the login, the email check or the key ends the
+# stage: every later item depends on it.
+_identity_items() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh='' login=''
+
+  # Find gh.
+  # In check mode on a fresh Mac, Homebrew has not installed it yet.
+  # idiom: whence -p prints the path a command resolves to on PATH,
+  # ignoring functions and builtins, and fails when there is none. A name
+  # that contains a slash is taken as a path and must be executable.
+  if gh=$(whence -p -- $DOTFILES_GH); then
+    # Log in.
+    _identity_login $gh || return $?
+    login=$REPLY
+
+    # Check the email address.
+    # Logged out, only check mode gets here, and the account is unknown.
+    if [[ $login == 'logged out' ]]; then
+      log NOTE GIT_AUTHOR_EMAIL 'checked once gh is logged in'
+    else
+      _identity_email $gh || return $?
+    fi
+  elif _identity_check_mode; then
+    log NOTE GitHub 'checked once gh is installed'
+  else
+    log FAIL GitHub "gh not found (looked for '$DOTFILES_GH') — check that the Brewfile lists gh, then re-run"
+    return 1
+  fi
+
+  # The key.
+  _identity_ssh_key || return $?
+
+  # Register the key.
+  [[ -n $gh ]] || return 0
+  local type
+  local -i failed=0
+  for type in authentication signing; do
+    _identity_register $gh $login $type || failed=1
+  done
+  return $failed
+}
 
 # The SSH key item. Returns 0, 1 after a FAIL, or 2 after a bail-out.
 _identity_ssh_key() {
@@ -290,4 +351,367 @@ _identity_key_apply() {
 _identity_key_verify() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   _identity_key_state $1 $2 $3
+}
+
+# The GitHub login item. Returns 0, 1 after a FAIL, or 2 after a bail-out.
+# On 0, $REPLY is the state the rest of the stage works from: present,
+# logged out or missing scopes. Only check mode leaves anything but present.
+_identity_login() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh=$1 subject='GitHub login'
+
+  # Classify.
+  # Done before converge, because some states are failures with their own
+  # remedy, and a login that needs work needs a terminal first.
+  local state
+  local -i code
+  if state=$(_identity_login_state $gh); then
+    code=0
+  else
+    code=$?
+  fi
+
+  # Report the failures.
+  case $code in
+    (3)
+      log FAIL $subject "$state — run gh auth logout, check that the login Keychain is unlocked, then re-run"
+      return 1
+      ;;
+    (4)
+      log FAIL $subject "$state — run gh auth logout --hostname github.com, then re-run"
+      return 1
+      ;;
+    (5)
+      log FAIL $subject "$state — check the network connection, then re-run"
+      return 1
+      ;;
+    (6)
+      log FAIL $subject "$state — run gh auth status --hostname github.com to see why, then re-run"
+      return 1
+      ;;
+  esac
+
+  # Bail out without a terminal.
+  # gh waits for Enter before it opens the browser. Without a terminal,
+  # nobody can press it. Check mode asks nothing, so it carries on.
+  if (( code != 0 )) && ! _identity_check_mode && [[ ! -t 0 ]]; then
+    bail 'run bin/provision in a terminal window: the GitHub login needs Enter pressed there, then your approval in the browser.'
+    return 2
+  fi
+
+  # Converge.
+  converge --passthrough $subject 'logged in with the key scopes' \
+    "fix what gh reports above, then re-run" \
+    _identity_login_check _identity_login_apply _identity_login_verify \
+    $gh || return 1
+
+  # Report the state.
+  # Outside check mode, converge has just confirmed the login.
+  REPLY=present
+  if _identity_check_mode; then
+    case $code in
+      (1) REPLY='logged out' ;;
+      (2) REPLY='missing scopes' ;;
+    esac
+  fi
+  return 0
+}
+
+# _identity_login_state <gh>
+# Prints one phrase for the login's state and returns a code for it:
+#   0 logged in with both key scopes
+#   1 logged out
+#   2 logged in without a key scope
+#   3 the token is kept outside the Keychain
+#   4 gh holds a token GitHub no longer accepts
+#   5 github.com did not answer
+#   6 anything gh answered that none of the above covers
+_identity_login_state() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local output
+
+  # Ask gh.
+  # Logged out, gh also prints a sentence on stderr, and still exits 0.
+  # Only stdout is parsed, so that sentence is dropped.
+  if output=$(_identity_gh $1 auth status --hostname github.com --json hosts --jq $IDENTITY_LOGIN_FILTER 2>/dev/null); then
+    _identity_login_parse "$output"
+    local -i code=$?
+    print -r -- $REPLY
+    return $code
+  else
+    local -i rc=$?
+    print -r -- "gh auth status exited $rc"
+    return 6
+  fi
+}
+
+# _identity_login_parse <filtered status>
+# Puts one phrase for the state into $REPLY and returns its code, as
+# _identity_login_state lists them. The input is what the filter printed.
+_identity_login_parse() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  REPLY=''
+
+  # Logged out.
+  if [[ -z $1 ]]; then
+    REPLY='logged out'
+    return 1
+  fi
+
+  # Split the fields.
+  # idiom: (ps:\t:) splits at tabs; p lets the s flag read \t as a tab.
+  # Inside double quotes with @, an empty field stays an element.
+  local -a fields=( "${(@ps:\t:)1}" )
+  if [[ $1 == *$'\n'* ]] || (( $#fields != 4 )); then
+    # idiom: ${var//pattern/repl} replaces every match; $'\t' is a tab.
+    REPLY="gh auth status: ${${1//$'\n'/; }//$'\t'/ }"
+    return 6
+  fi
+  local state=$fields[1] source=$fields[2] login=$fields[3]
+  # idiom: (s:, :) splits at each ", ", the way gh joins the scopes.
+  local -a scopes=( ${(s:, :)fields[4]} ) missing
+  local scope
+
+  # Check the token.
+  case $state in
+    (success) ;;
+    (timeout)
+      REPLY='github.com did not answer'
+      return 5
+      ;;
+    (*)
+      REPLY="the token for $login is no longer accepted (gh reports $state)"
+      return 4
+      ;;
+  esac
+  if [[ $source != keyring ]]; then
+    REPLY="the token for $login is kept in $source, not the Keychain"
+    return 3
+  fi
+
+  # Check the scopes.
+  for scope in write:public_key write:ssh_signing_key; do
+    # idiom: ${array[(Ie)value]} is the index of the element exactly equal
+    # to value, or 0 when there is none.
+    (( ${scopes[(Ie)$scope]} )) || missing+=( $scope )
+  done
+  if (( $#missing )); then
+    # idiom: ${(j:, :)array} joins the elements with ", ".
+    REPLY="logged in as $login without ${(j:, :)missing}"
+    return 2
+  fi
+  REPLY="logged in as $login"
+  return 0
+}
+
+# The three login steps. Each runs in a subshell and receives <gh>.
+
+# Prints the login's state. Returns 0 only when it is present.
+_identity_login_check() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  _identity_login_state $1
+}
+
+# Logs in through the browser, or adds the missing scopes to a login that
+# lacks them. Output is not captured: gh's one-time code and its wait for
+# Enter reach the terminal. gh is not told to stay silent here, because
+# that would also stop it waiting for Enter.
+_identity_login_apply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh=$1 scopes=write:public_key,write:ssh_signing_key
+  local -i code=0
+  _identity_login_state $gh > /dev/null || code=$?
+
+  # Add the scopes.
+  if (( code == 2 )); then
+    log ACTION 'GitHub login' 'press Enter when gh asks, then approve the new key permissions in your browser.'
+    GH_NO_UPDATE_NOTIFIER=1 $gh auth refresh --hostname github.com --scopes $scopes
+    return $?
+  fi
+
+  # Log in.
+  log ACTION 'GitHub login' 'press Enter when gh asks, then type the code it shows in your browser and approve.'
+  GH_NO_UPDATE_NOTIFIER=1 $gh auth login --hostname github.com --git-protocol ssh --web --skip-ssh-key --scopes $scopes
+}
+
+# Prints the state found. Returns 0 only when the login is present.
+_identity_login_verify() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  _identity_login_state $1
+}
+
+# The email check. It has nothing to apply: a wrong address is fixed in
+# .env by the user, never here. Returns 0, or 1 after a FAIL.
+# The OK line names the account rather than the address, which holds the
+# account ID; only the FAIL line shows it, because the user needs it there.
+_identity_email() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh=$1 subject=GIT_AUTHOR_EMAIL output
+
+  # Read the address from .env, as loaded.
+  # idiom: ${+name} is 1 when name is set and 0 when it is not.
+  if ! (( ${+INPUTS} )) || ! (( ${+INPUTS[GIT_AUTHOR_EMAIL]} )) || [[ -z ${INPUTS[GIT_AUTHOR_EMAIL]} ]]; then
+    log FAIL $subject 'was not loaded — this is a bug in bin/provision or modules/inputs.zsh'
+    return 1
+  fi
+  local actual=${INPUTS[GIT_AUTHOR_EMAIL]}
+
+  # Build the account's address.
+  if ! output=$(_identity_gh $gh api user --jq '.id, .login' 2>&1); then
+    log FAIL $subject "could not look up the GitHub account (gh api user: ${output//$'\n'/; }) — check the network connection and gh auth status, then re-run"
+    return 1
+  fi
+  if ! _identity_noreply "$output"; then
+    log FAIL $subject "gh api user answered '${output//$'\n'/; }', not an ID and a login — run gh api user --jq '.id, .login', check what it prints, then re-run"
+    return 1
+  fi
+  local expected=$REPLY
+  # idiom: ${${x#*+}%@*} removes everything up to the + and everything
+  # from the @, leaving the login.
+  local login=${${expected#*+}%@*}
+
+  # Compare.
+  # idiom: a quoted right-hand side of == is a plain string, not a pattern.
+  if [[ $actual == "$expected" ]]; then
+    log OK $subject "$login's no-reply address — verified"
+    return 0
+  fi
+  log FAIL $subject "is not $login's no-reply address, which is $expected — set GIT_AUTHOR_EMAIL in .env to it, then re-run"
+  return 1
+}
+
+# _identity_noreply <gh api user output>
+# Puts <id>+<login>@users.noreply.github.com into $REPLY. Returns 1 when the
+# text is not two lines, an ID and a login.
+_identity_noreply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL EXTENDED_GLOB
+  REPLY=''
+  # idiom: "${(@f)1}" splits the value into lines, one element each.
+  local -a lines=( "${(@f)1}" )
+  (( $#lines == 2 )) || return 1
+  # idiom: [[:digit:]]## is one or more digits, which needs EXTENDED_GLOB.
+  [[ $lines[1] == [[:digit:]]## && $lines[2] == [[:alnum:]-]## ]] || return 1
+  REPLY="$lines[1]+$lines[2]@users.noreply.github.com"
+}
+
+# _identity_register <gh> <login state> <authentication|signing>
+# The registration item for one key type. Returns 0, or 1 after a FAIL.
+_identity_register() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh=$1 login=$2 type=$3 subject="GitHub $3 key"
+  local pub=$HOME/.ssh/id_ed25519.pub
+
+  # Without a full login, the key list cannot be read.
+  # Only check mode gets here in that state.
+  if [[ $login != present ]]; then
+    log DIFF $subject 'cannot be confirmed until the GitHub login is done — would change'
+    return 0
+  fi
+
+  # The key's title is the computer name.
+  # Check mode needs no title, because it never adds a key.
+  local name=''
+  if _identity_computer_name; then
+    name=$REPLY
+  elif ! _identity_check_mode; then
+    log FAIL $subject 'COMPUTER_NAME was not loaded, so the key would have no title — this is a bug in bin/provision or modules/inputs.zsh'
+    return 1
+  fi
+
+  # Report a list gh could not give.
+  # Adding a key without knowing what is there could add it twice.
+  local remedy='check the login with gh auth status --hostname github.com, then re-run'
+  local state
+  local -i code=0
+  # idiom: in `a || b`, $? is still a's status when b runs, and a plain
+  # assignment from $(...) has the status of the command inside.
+  state=$(_identity_register_check $gh $type $pub) || code=$?
+  if (( code == 2 )); then
+    log FAIL $subject "$state — $remedy"
+    return 1
+  fi
+
+  # Converge.
+  converge $subject registered $remedy \
+    _identity_register_check _identity_register_apply _identity_register_verify \
+    $gh $type $pub $name
+}
+
+# The three registration steps. Each runs in a subshell and receives
+# <gh> <type> <public key file> <title>.
+
+# Prints the registration's state. Returns 0 when GitHub lists the key with
+# this type, 1 when it does not, and 2 when gh could not list the keys.
+_identity_register_check() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh=$1 type=$2 pub=$3 list
+  if [[ ! -f $pub ]]; then
+    print -r -- '~/.ssh/id_ed25519.pub does not exist yet'
+    return 1
+  fi
+  if ! list=$(_identity_gh $gh ssh-key list 2>&1); then
+    print -r -- "gh ssh-key list: ${list//$'\n'/; }"
+    return 2
+  fi
+  # idiom: $(<file) is the file's contents, without a trailing newline.
+  if _identity_key_listed $type "$(<$pub)" "$list"; then
+    print -r -- registered
+    return 0
+  fi
+  print -r -- 'not registered'
+  return 1
+}
+
+# Adds the key with this type and the computer name as its title. gh asks
+# nothing here, so its output is captured, and quoted only on failure.
+_identity_register_apply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh=$1 type=$2 pub=$3 name=${4:-} output
+  if output=$(_identity_gh $gh ssh-key add $pub --type $type --title $name 2>&1); then
+    print -r -- registered
+  else
+    local -i rc=$?
+    print -r -- "gh ssh-key add: ${output:-exited $rc}"
+    return $rc
+  fi
+}
+
+# Prints the state found. Returns 0 only when GitHub lists the key.
+_identity_register_verify() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  _identity_register_check "$@"
+}
+
+# _identity_key_listed <type> <public key line> <gh ssh-key list output>
+# Returns 0 when a line of the list has this type and the same key type and
+# key text as the public key. Titles and key comments are ignored.
+_identity_key_listed() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  # idiom: ${=2} splits the value into words at blanks.
+  local -a want=( ${=2} ) fields words
+  local line
+  (( $#want >= 2 )) || return 1
+  for line in "${(@f)3}"; do
+    # The fields are title, key, added, ID and type.
+    fields=( "${(@ps:\t:)line}" )
+    (( $#fields == 5 )) || continue
+    [[ $fields[5] == "$1" ]] || continue
+    words=( ${=fields[2]} )
+    (( $#words >= 2 )) || continue
+    [[ $words[1] == "$want[1]" && $words[2] == "$want[2]" ]] && return 0
+  done
+  return 1
+}
+
+# _identity_gh <gh> <gh argument>...
+# Runs one gh command that is captured and returns its status. gh reads
+# nothing from the terminal, asks nothing, and adds no notice about a new
+# release to the output.
+# idiom: NAME=value before a command sets the variable for that command
+# only.
+_identity_gh() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local gh=$1
+  shift
+  GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 $gh "$@" </dev/null
 }

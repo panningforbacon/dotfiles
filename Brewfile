@@ -19,6 +19,10 @@
 
 brew "git"
 
+# Used by the run to log you in to GitHub and register this Mac's SSH key.
+# It keeps its login token in the Keychain.
+brew "gh"
+
 # Owns Python packages, virtual environments and Python CLI tools. It uses
 # the interpreters from mise and never downloads its own.
 brew "uv"
