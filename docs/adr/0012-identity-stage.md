@@ -85,13 +85,13 @@ A `FAIL` from the login or the email check ends the stage with return 1. Every l
 - The key is Ed25519, at `~/.ssh/id_ed25519`. Its comment is `INPUTS[COMPUTER_NAME]` as written.
 - The path is free on this Mac, so the first run creates the key there and leaves `~/.ssh/id_rsa` alone (FR-14.2) *(S-8, run)*.
 - Check, in this order:
-  1. When neither `id_ed25519` nor `id_ed25519.pub` exists, the state is `missing`.
+  1. When neither `id_ed25519` nor `id_ed25519.pub` exists, the state is `missing`, unless `ssh-add -l` exits 2: then step 5's `FAIL` comes first, so no passphrase is typed for a key the agent cannot take (issue 81 decision 3).
   2. When only one of the two exists, the check prints one `FAIL` naming the file it found, with the remedy `restore the other file or move this one aside, then re-run`. The program never overwrites a key file.
   3. `/usr/bin/ssh-keygen -y -P '' -f ~/.ssh/id_ed25519` exits 0 for a key with no passphrase. That is one `FAIL`, with the remedy `ssh-keygen -p -f ~/.ssh/id_ed25519, then re-run` (FR-9.5). A protected key makes it exit 255 with "incorrect passphrase supplied to decrypt private key" *(S-8, run)*. The check passes an empty passphrase only, never a real one.
   4. When the agent at `SSH_AUTH_SOCK` lists the key's fingerprint, the state is `present`. The fingerprint comes from `ssh-keygen -l -f`, and the list from `ssh-add -l`. Otherwise the state is `not loaded from the Keychain`.
   5. When `ssh-add -l` exits 2, no agent is reachable. That is one `FAIL`, with the remedy `run from a terminal window on the Mac, then re-run` *(S-8, run)*.
 - Apply runs through `converge --passthrough`. It first prints one `ACTION` line saying what will be asked.
-  - State `missing`: the apply runs `ssh-keygen -q -t ed25519 -C <COMPUTER_NAME> -f ~/.ssh/id_ed25519`, which asks for the new passphrase twice. It then runs `ssh-add --apple-use-keychain ~/.ssh/id_ed25519`, which asks once more and stores the passphrase in the Keychain. That makes three typings in one stop (M2) *(S-8, run)*.
+  - State `missing`: when `~/.ssh` does not exist, the apply first creates it with mode 700, because `ssh-keygen -f` does not *(OpenSSH 9.6p1, run in the container; issue 81 decision 2)*. The apply then runs `ssh-keygen -q -t ed25519 -C <COMPUTER_NAME> -f ~/.ssh/id_ed25519`, which asks for the new passphrase twice. It then runs `ssh-add --apple-use-keychain ~/.ssh/id_ed25519`, which asks once more and stores the passphrase in the Keychain. That makes three typings in one stop (M2) *(S-8, run)*.
   - State `not loaded from the Keychain`: the apply runs only `ssh-add --apple-use-keychain`. With the passphrase already stored, it loads the key without asking *(S-8, run)*. Otherwise it asks once and stores the passphrase. A first run interrupted between the two tools therefore converges on the next run (FR-14.3).
   - The passphrase goes only into the tools' own prompts, which do not echo. Our code never reads it, never passes it as an argument and never writes it to a file (FR-15.8, D2).
 - Verify: the check again.
@@ -188,3 +188,4 @@ A `FAIL` from the login or the email check ends the stage with return 1. Every l
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-09 | Accepted (sprint 7, issue 80; sprint 7 decisions D1 to D5 and issue 80 decisions 1 to 5). |
+| 1.1 | 2026-12-09 | SSH key: the agent is checked before a key is generated, and a missing `~/.ssh` is created with mode 700 (issue 81 decisions 2 and 3). |
