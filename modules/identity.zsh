@@ -2,9 +2,9 @@
 # modules/identity.zsh: the identity stage.
 # Sourced by bin/provision; not executed on its own.
 #
-# It manages this Mac's GitHub login, its SSH key, the key's two
-# registrations on GitHub and the git identity file, in that order, and
-# checks that GIT_AUTHOR_EMAIL is the account's no-reply address.
+# It manages this Mac's GitHub login, its SSH key and the key's two
+# registrations on GitHub, in that order, and checks that GIT_AUTHOR_EMAIL
+# is the account's no-reply address.
 #
 # The key is ~/.ssh/id_ed25519, with its passphrase stored in the Keychain
 # and the key loaded in the agent. A missing key is generated with the
