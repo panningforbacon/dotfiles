@@ -1,12 +1,14 @@
 # Fixture tests for the shell startup files (FR-6.3, FR-7.3, FR-8.1, FR-8.6,
-# A5, PRD §8.3; sprint 6 issue 2; issue 73 decisions 3 to 5). The files are
-# data, so these tests read the real files. They check presence and order
-# only: a line added later passes, so each file stays open to extension.
+# FR-9.5, A5, PRD §8.3; sprint 6 issue 2; issue 73 decisions 3 to 5; issue
+# 81 decision 1). The files are data, so these tests read the real files.
+# They check presence and order only: a line added later passes, so each
+# file stays open to extension.
 #
 # .zshrc is also run, in zsh -f, with mise, starship, zoxide and antidote
 # replaced by stand-ins that print what they were asked. That shows the
 # file runs without an error and calls the tools in order. .zprofile is
-# only read: it names Homebrew by its full path, which no test may replace.
+# only read: it names Homebrew and ssh-add by their full paths, which no
+# test may replace.
 
 Describe 'shell startup files'
   HOME_DIR="$SHELLSPEC_PROJECT_ROOT/home"
@@ -15,8 +17,9 @@ Describe 'shell startup files'
   PLUGINS="$HOME_DIR/.zsh_plugins.txt"
   TREE="$SHELLSPEC_TMPBASE/shell_startup"
 
-  # The one line .zprofile needs (FR-6.3).
+  # The two lines .zprofile needs (FR-6.3, FR-9.5, CR-31).
   BREW_LINE='eval "$(/opt/homebrew/bin/brew shellenv zsh)"'
+  KEYCHAIN_LINE='[[ -S ${SSH_AUTH_SOCK:-} ]] && /usr/bin/ssh-add --apple-load-keychain -q'
   # The lines .zshrc needs, in the order they must run (FR-7.3, FR-8.1).
   typeset -ga ZSHRC_LINES=(
     'eval "$(mise activate zsh)"'
@@ -83,6 +86,7 @@ Describe 'shell startup files'
     # idiom: ${array[(Ie)value]} is the index of the element exactly equal
     # to value, or 0 when there is none.
     (( ${active[(Ie)$BREW_LINE]} )) || out+=${out:+$'\n'}'brew shellenv: not evaluated'
+    (( ${active[(Ie)$KEYCHAIN_LINE]} )) || out+=${out:+$'\n'}'Keychain SSH keys: not loaded'
     [[ -n $out ]] && print -r -- $out && return 1
     return 0
   }
@@ -172,7 +176,7 @@ source $1' run-zshrc $1
   }
 
   Describe 'the real files'
-    It '.zprofile puts Homebrew on PATH, under its header (FR-6.3, FR-8.6)'
+    It '.zprofile puts Homebrew on PATH and loads the Keychain SSH keys, under its header (FR-6.3, FR-8.6, FR-9.5)'
       When call zprofile_problems "$ZPROFILE"
       The output should equal ''
       The status should be success
@@ -212,6 +216,12 @@ source $1' run-zshrc $1
     It 'a header that does not name its tool (FR-8.6)'
       When call plugins_problems "$(variant no-tool $PLUGINS '# antidote plugin list*' '# Plugin list.')"
       The output should equal 'header: first line does not name antidote'
+      The status should be failure
+    End
+
+    It '.zprofile without the Keychain line (FR-9.5, CR-31)'
+      When call zprofile_problems "$(variant no-keychain $ZPROFILE '*apple-load-keychain*' '')"
+      The output should equal 'Keychain SSH keys: not loaded'
       The status should be failure
     End
 
