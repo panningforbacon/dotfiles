@@ -6,9 +6,11 @@
 # The real lib/log.zsh, lib/converge.zsh and lib/prompt.zsh are loaded, so
 # lines and counters are tested end to end. The clock, ssh-keygen, ssh-add
 # and gh are stand-ins, and HOME is a temporary folder. The stand-ins
-# answer from spike S-8's fixtures, listed in tests/fixtures/README.md. The
-# gh stand-in runs the module's own jq filter over the JSON fixtures, so
-# the filter is tested too; that needs jq on PATH.
+# answer from captured fixtures, listed in tests/fixtures/README.md:
+# ssh-keygen and ssh-add from the set SSH_STUB_CAPTURE names, spike S-8's
+# macOS 26 set by default (issue 90 decision 3). The gh stand-in runs the
+# module's own jq filter over the JSON fixtures, so the filter is tested
+# too; that needs jq on PATH.
 #
 # Outside the pseudo-terminal tests, the stage runs with stdin from
 # /dev/null, so it is run only where it asks nothing, or bails out. The
@@ -92,6 +94,7 @@ Describe 'modules/identity.zsh'
     print -r -- '#!/bin/zsh -f
 state=${0:A:h:h}
 fix=$SSH_STUB_FIXTURES
+cap=${SSH_STUB_CAPTURE:-26.6.2-10.3p1}
 print -r -- "ssh-keygen ${(j:|:)@}" >> $state/calls
 # ask_hidden <prompt>: reads one line into $REPLY without echo. At a
 # terminal, echo goes off before the prompt shows, as in ssh-keygen and
@@ -122,12 +125,12 @@ case $1 in
       print -r -- "Load key \"${@[-1]}\": invalid format" >&2; exit 255
     fi
     if [[ -e $state/no-passphrase ]]; then
-      cat $fix/ssh-keygen/y-empty-passphrase-none-captured-26.6.2-10.3p1.txt; exit 0
+      cat $fix/ssh-keygen/y-empty-passphrase-none-captured-$cap.txt; exit 0
     fi
-    cat $fix/ssh-keygen/y-empty-passphrase-protected-captured-26.6.2-10.3p1.txt >&2
+    cat $fix/ssh-keygen/y-empty-passphrase-protected-captured-$cap.txt >&2
     exit 255 ;;
   (-l)
-    cat $fix/ssh-keygen/l-ed25519-captured-26.6.2-10.3p1.txt ;;
+    cat $fix/ssh-keygen/l-ed25519-captured-$cap.txt ;;
   (-q)
     file=${@[${@[(i)-f]}+1]}
     if [[ -e $state/keygen-fails ]]; then
@@ -142,12 +145,13 @@ case $1 in
     [[ $p1 == $p2 ]] || { print -r -- "Passphrases do not match." >&2; exit 1 }
     [[ -z $p1 ]] && : > $state/no-passphrase
     print -r -- "stub private key" > $file
-    cat $fix/ssh-keygen/y-empty-passphrase-none-captured-26.6.2-10.3p1.txt > $file.pub ;;
+    cat $fix/ssh-keygen/y-empty-passphrase-none-captured-$cap.txt > $file.pub ;;
   (*) exit 64 ;;
 esac' > $WORK/bin/ssh-keygen
     print -r -- '#!/bin/zsh -f
 state=${0:A:h:h}
 fix=$SSH_STUB_FIXTURES
+cap=${SSH_STUB_CAPTURE:-26.6.2-10.3p1}
 print -r -- "ssh-add ${(j:|:)@}" >> $state/calls
 # ask_hidden <prompt>: reads one line into $REPLY without echo. At a
 # terminal, echo goes off before the prompt shows, as in ssh-keygen and
@@ -175,12 +179,12 @@ refuse_terminal() {
 case $1 in
   (-l)
     if [[ -e $state/agent-absent ]]; then
-      cat $fix/ssh-add/l-no-agent-captured-26.6.2-10.3p1.txt >&2; exit 2
+      cat $fix/ssh-add/l-no-agent-captured-$cap.txt >&2; exit 2
     fi
     if [[ -e $state/agent-holds ]]; then
-      cat $fix/ssh-add/l-one-key-captured-26.6.2-10.3p1.txt; exit 0
+      cat $fix/ssh-add/l-one-key-captured-$cap.txt; exit 0
     fi
-    cat $fix/ssh-add/l-no-identities-captured-26.6.2-10.3p1.txt; exit 1 ;;
+    cat $fix/ssh-add/l-no-identities-captured-$cap.txt; exit 1 ;;
   (--apple-use-keychain)
     if [[ ! -e $state/stored && ! -e $state/no-passphrase ]]; then
       refuse_terminal ssh-add
@@ -243,7 +247,7 @@ esac' > $WORK/bin/gh
   }
 
   setup() {
-    unset NO_COLOR CHECK_MODE SSH_STUB_TERMINAL GH_PROMPT_DISABLED GH_NO_UPDATE_NOTIFIER
+    unset NO_COLOR CHECK_MODE SSH_STUB_TERMINAL SSH_STUB_CAPTURE GH_PROMPT_DISABLED GH_NO_UPDATE_NOTIFIER
     unset XDG_CONFIG_HOME GIT_CONFIG_GLOBAL DOTFILES_GIT
     export GIT_CONFIG_NOSYSTEM=1
     LOG_MODULE=provision; LOG_COUNTS=()
@@ -496,6 +500,49 @@ ${2#\~/}"
     The stderr should include 'COMPUTER_NAME was not loaded, so the key would have no comment'
     The stdout should include 'finish — 0 changed · 2 ok · 1 failed'
     The value "$(tree)" should equal "$GIT_TREE"$'\n.ssh'
+  End
+
+  # Every key state the stage reads from ssh-keygen and ssh-add, once per
+  # captured set, so a change in OpenSSH's wording fails here by name.
+  Describe 'the key state from each captured OpenSSH (issue 90 decision 3)'
+    Parameters
+      26.6.2-10.3p1
+      27.2.1-10.5p1
+    End
+
+    It "$1, loaded and protected: one OK"
+      export SSH_STUB_CAPTURE=$1
+      have_key; loaded
+      When call stage
+      The status should equal 0
+      The line 4 of stdout should equal "$KEY_OK"
+    End
+
+    It "$1, not loaded: one DIFF in check mode"
+      export SSH_STUB_CAPTURE=$1
+      have_key; CHECK_MODE=1
+      When call stage
+      The status should equal 0
+      The line 4 of stdout should equal '10:41:02  DIFF     [identity]        ~/.ssh/id_ed25519: not loaded from the Keychain — would change'
+    End
+
+    It "$1, no passphrase: one FAIL"
+      export SSH_STUB_CAPTURE=$1
+      have_key; : > $WORK/no-passphrase
+      When call stage
+      The status should equal 1
+      The stderr should equal '10:41:02  FAIL     [identity]        ~/.ssh/id_ed25519: the key has no passphrase — ssh-keygen -p -f ~/.ssh/id_ed25519, then re-run'
+      The stdout should include 'finish — 0 changed · 2 ok · 1 failed'
+    End
+
+    It "$1, no agent: one FAIL"
+      export SSH_STUB_CAPTURE=$1
+      have_key; : > $WORK/agent-absent
+      When call stage
+      The status should equal 1
+      The stderr should equal '10:41:02  FAIL     [identity]        ~/.ssh/id_ed25519: no ssh agent is reachable — run from a terminal window on the Mac, then re-run'
+      The stdout should include 'finish — 0 changed · 2 ok · 1 failed'
+    End
   End
 
   Describe 'the apply, passphrases from stdin'
@@ -1495,6 +1542,12 @@ mod_identity_run; print -r -- rc=\$?"
       The variable REPLY should equal 'SHA256:/Add+oUhWzRbVYSyIyVXithXPAf6VB4AzEjNT2XSJGA'
     End
 
+    It 'reads the fingerprint from the macOS 27 capture'
+      When call _identity_fingerprint "$(<$FIXTURES/ssh-keygen/l-ed25519-captured-27.2.1-10.5p1.txt)"
+      The status should be success
+      The variable REPLY should equal 'SHA256:s8PIxppJ/TPg0BwLE4TsexZsnJj6tH9KAYLgQBb7eTM'
+    End
+
     Describe 'rejects anything else'
       Parameters
         ''
@@ -1526,6 +1579,16 @@ mod_identity_run; print -r -- rc=\$?"
 
     It 'ignores a comment that holds the fingerprint'
       When call _identity_agent_has $FP "256 SHA256:other $FP (ED25519)"
+      The status should be failure
+    End
+
+    It 'finds the key in the macOS 27 one-key list'
+      When call _identity_agent_has 'SHA256:s8PIxppJ/TPg0BwLE4TsexZsnJj6tH9KAYLgQBb7eTM' "$(<$FIXTURES/ssh-add/l-one-key-captured-27.2.1-10.5p1.txt)"
+      The status should be success
+    End
+
+    It 'finds nothing in the macOS 27 empty-agent answer'
+      When call _identity_agent_has 'SHA256:s8PIxppJ/TPg0BwLE4TsexZsnJj6tH9KAYLgQBb7eTM' "$(<$FIXTURES/ssh-add/l-no-identities-captured-27.2.1-10.5p1.txt)"
       The status should be failure
     End
   End

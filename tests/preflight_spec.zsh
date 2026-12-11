@@ -51,6 +51,7 @@ Describe 'modules/preflight.zsh'
         15.7.1            15
         28.0              28
         captured-dev-mac  26
+        captured-27.2.1   27
       End
 
       It "reads major $2 from fixture $1"
@@ -107,6 +108,11 @@ Describe 'modules/preflight.zsh'
 
     It 'accepts the capture from the development Mac'
       When call is_arm64_fixture arm64-captured-dev-mac
+      The status should be success
+    End
+
+    It 'accepts the macOS 27 capture'
+      When call is_arm64_fixture arm64-captured-27.2.1
       The status should be success
     End
 

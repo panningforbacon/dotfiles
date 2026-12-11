@@ -40,7 +40,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
   shell_shows() { cp $DSCL_FIXTURES/usershell-$1.txt $WORK/dscl-state }
 
   # Two repo files: one at the top of home/, one two folders down. The
-  # login shell is /bin/zsh.
+  # login shell is /bin/zsh, as captured on macOS 27.
   setup() {
     unset NO_COLOR CHECK_MODE
     LOG_MODULE=provision; LOG_COUNTS=()
@@ -49,7 +49,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
     print -r -- 'python-downloads = "never"' > $REPO/.config/uv/uv.toml
     print -r -- '# zshrc' > $REPO/.zshrc
     write_dscl_stub
-    shell_shows zsh
+    shell_shows zsh-captured-27.2.1
     DOTFILES_DSCL=$WORK/dscl
     DOTFILES_DIR=$WORK/checkout
     HOME=$FAKE_HOME
@@ -433,9 +433,9 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
 
     Describe 'reads the path from a fixture'
       Parameters
-        zsh            /bin/zsh
-        bash           /bin/bash
-        homebrew-zsh   /opt/homebrew/bin/zsh
+        zsh-captured-27.2.1  /bin/zsh
+        bash                 /bin/bash
+        homebrew-zsh         /opt/homebrew/bin/zsh
       End
 
       It "reads $2 from fixture $1"
