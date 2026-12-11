@@ -2,18 +2,18 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft 0.2, D1 to D6 decided by PO, 2026-12-10 |
+| **Status** | Draft 0.3, D1 to D6 decided by PO, 2026-12-10; D1 revised 2026-12-11 |
 | **Milestone** | `Sprint 8 — Settings engine and the first areas` |
 | **Goal** | On macOS 27, the settings manifest converges for Dock, Spaces and Finder, with one compact line per intent, and each of those intents has M4 evidence. (Release plan goal, plus the upgrade from DEC-37 and the evidence from FR-10.2.) |
 | **How to use this file** | Create the milestone and issues by hand, as described in `docs/backlog/sprint-01.md`. No new label: `epic/settings` and `epic/release` exist. |
 
 ## Decisions
 
-All six decided 2026-12-10: D1 to D5 A, D6 B.
+All six decided 2026-12-10: D1 to D5 A, D6 B. D1 revised to C on 2026-12-11.
 
 | ID | Question | Decision | Owner |
 | --- | --- | --- | --- |
-| D1 | Spike S-7 is read-only (release plan, ADR-0004), but finding the key that works means changing a setting and watching it take effect. The release plan also limits S-7 to the three ⚠ Finder rows, while Apple can rename any key between releases. | **A.** The stakeholder changes each setting by hand in Finder or System Settings, and the spike reads the domain with `defaults read` before and after. The diff names the key macOS itself writes. The stakeholder restores each setting by hand. The spike never runs `defaults write`. Scope: all 19 Dock, Spaces and Finder rows, since the diff costs one toggle per row. Rejected: B, the three ⚠ rows only, which leaves 16 keys unchecked on 27 until a `FAIL` shows up; C, letting the spike run `defaults write`, which breaks the read-only rule and proves only that a write succeeds, not that it has an effect. | Tech lead |
+| D1 | Spike S-7 is read-only (release plan, ADR-0004), but finding the key that works means changing a setting and watching it take effect. The release plan also limits S-7 to the three ⚠ Finder rows, while Apple can rename any key between releases. | **C, revised 2026-12-11 (was A).** The settings are written by the engine from `macos/defaults.conf` (issues 5, 6 and 8) and checked by read-back. A key that is written but has no effect is found by the M4 observation in issue 8 (D4) and fixed then. Accepted risk: a read-back matches after almost any write, so converge alone cannot show a key without effect. S-7 keeps only the read-only fixture capture that issue 6 needs, and records the keys for the three ⚠ rows: the alternatives §8.4 names (`NSGlobalDomain` `AppleShowAllExtensions`, `_FXShowPosixPathInTitle`, `_FXSortFoldersFirst`), proposed as a CR for issue 4. The spike still never runs `defaults write`. Rejected: A, the by-hand diff of all 19 rows, decided 2026-12-10 and dropped after a partial run as too slow per row; B, the diff for the three ⚠ rows only; closing S-7, which leaves issue 6 without 27 captures. | Tech lead |
 | D2 | §8.5 prints settings in a compact form, `<label> .... <current> → <desired>  <result>`, and architecture §6 and ADR-0009 say the `defaults` module formats that message. `converge` cannot do it: it builds every message itself, in fixed phrasing (`already <state> — skipping`, `<result> — verified`). The module also needs the label width of its whole area before the first line, so the arrows align. | **A.** New ADR-0013 (issue 4). `converge` gains one option, `--format <fn>`, valid only as the first argument, as `--passthrough` is. After the outcome is known, `converge` calls `<fn>` with the outcome, the observed state, apply's result and the read-back, and logs what it returns with an empty subject (log.zsh already prints the message alone). Status and counters stay in `converge`. The module computes the padded width per area and passes it in `[args...]`. Rejected: B, the module runs its own check, apply and verify and calls `log` directly, which breaks architecture §5 and puts check-mode handling in a second place, the reason sprint 4 D1 rejected the same idea for Homebrew. | Tech lead |
 | D3 | FR-10.3 asks the run to restart the Dock and Finder. No document says which domain restarts which process, when, or what the run prints. NFR-4 says adding a setting needs no logic change. | **A.** Recorded in ADR-0013. The module holds a fixed map: `com.apple.dock` restarts the Dock, `com.apple.finder` restarts Finder. A domain absent from the map restarts nothing. Each process restarts at most once per run, after every area has converged, and only when an intent in its domain reported `CHANGED`. Each restart is one converge item under `[defaults]`: apply is `killall <process>`, verify is `pgrep -x <process>` once launchd has started it again, so the line reads `Dock: restarted — verified`. Never in check mode. A new setting in a mapped domain stays two lines (NFR-4); a new domain that needs a restart costs one map line, which sprint 9 may need for the menu bar clock. Rejected: B, a `[restart <process>]` header flag in `defaults.conf`, which changes ADR-0006's format and needs a superseding ADR for one sprint 9 row. | Tech lead |
 | D4 | FR-10.2 and M4 want evidence per setting. ADR-0006 says it "can be recorded per header" but names no file, no format, and no rule for a setting this Mac cannot show. Two rows cannot be shown without other hardware: no `.DS_Store` on network volumes, and on USB volumes. | **A.** New `docs/m4-evidence.md`: one row per §8.4 intent with the macOS build, the date, what was observed in the UI, and the result: verified, unverified, or dropped with PO approval. The stakeholder observes the effect after the run that wrote the setting. The USB row is verified with any USB stick. The network row is verified if an SMB share is reachable; otherwise it is listed as unverified, which M4's "how measured" allows. Rejected: B, evidence as comments in `defaults.conf`, which mixes data with a test record that changes per macOS version. | PO |
@@ -67,25 +67,25 @@ All six decided 2026-12-10: D1 to D5 A, D6 B.
 - [ ] No fixture contains a personal identifier other than the GitHub username (NFR-3).
 - [ ] `scripts/check` passes.
 
-### Issue 3: Spike S-7 — the working key for each Dock, Spaces and Finder intent on macOS 27
+### Issue 3: Spike S-7 — parser fixtures and the ⚠ keys on macOS 27
 - **Labels:** type/spike, epic/settings
 - **Milestone:** Sprint 8 — Settings engine and the first areas
 
-**Question.** For each of the 19 Dock, Spaces and Finder rows of §8.4, which domain, key, type and value does macOS 27 itself write when the setting is changed in the UI? Do the three ⚠ rows need a different key?
+**Question.** What does `defaults` print on macOS 27 for each value type and for a missing key? Which key does each ⚠ row use?
 
-**Time-box.** One working session.
+**Time-box.** One short session.
 
-**Method (D1).** Read-only from the program's side. For each row: `defaults read <domain>` to a file, the stakeholder changes the setting by hand, `defaults read <domain>` again, diff. The stakeholder restores the setting by hand. The spike never runs `defaults write`.
+**Method (D1, revised).** Read-only. One script reads existing keys with `defaults read` and `defaults read-type`. The spike never runs `defaults write`. The ⚠ keys are the alternatives §8.4 names; issue 8's M4 check shows whether they take effect.
 
 **Output**
-- `docs/spikes/S-7-settings-keys.md`: per row, the key §8.4 names, the key the diff shows, the type, the value, and whether the effect needed a Dock or Finder restart or a logout.
+- `docs/spikes/S-7-settings-keys.md`: the revised method and why, the key for each ⚠ row, the capture results, and the settings touched by the abandoned by-hand run.
 - Fixtures for the engine's parsers, captured on 27: `defaults read <domain> <key>` for a bool, an int, a float, a string and a missing key; and `defaults read-type` for each type. Stdout and stderr recorded separately, with the exit code.
-- A proposed CR for any row whose key, type or value must change in §8.4, and a note if any row needs a mechanism other than `defaults write` (that would need a new ADR, ADR-0006).
+- A proposed CR for the three ⚠ rows.
 
 **Acceptance criteria**
-- [ ] Every one of the 19 rows has a diff result, or a recorded reason why the UI has no control for it.
-- [ ] The three ⚠ rows each have a stated key.
-- [ ] Every setting changed during the spike is back to its original value, and the findings file says so.
+- [ ] Every capture listed under Output exists, and `tests/fixtures/README.md` lists each with its command and exit code.
+- [ ] The three ⚠ rows each have a stated key, and the CR proposes it.
+- [ ] Every setting changed during the abandoned by-hand run is back to its original value, and the findings file says so.
 
 ### Issue 4: ADR-0013 — the settings engine, restarts and M4 evidence
 - **Labels:** type/chore, epic/settings
@@ -166,7 +166,7 @@ All six decided 2026-12-10: D1 to D5 A, D6 B.
 
 **Story.** As the stakeholder, I want my Dock, Spaces and Finder preferences applied on every Mac, and proof that each one works on macOS 27, so that a setting that only writes a key never passes as done.
 
-**Scope.** `macos/defaults.conf` gains the 19 Dock, Spaces and Finder intents from §8.4, with the keys S-7 found and any CR merged in issue 4. `docs/m4-evidence.md` gains their rows (D4). FR-10.1, FR-10.2, M4.
+**Scope.** `macos/defaults.conf` gains the 19 Dock, Spaces and Finder intents from §8.4, with the ⚠ keys S-7 chose and any CR merged in issue 4. `docs/m4-evidence.md` gains their rows (D4). A row whose effect M4 cannot see is fixed here or recorded as unverified (D1, revised). FR-10.1, FR-10.2, M4.
 
 **Acceptance criteria**
 - [ ] Every Dock, Spaces and Finder intent of §8.4 is one header in `defaults.conf`; Spaces' `mru-spaces` appears once (§8.4 flag).
@@ -187,3 +187,4 @@ All six decided 2026-12-10: D1 to D5 A, D6 B.
 | --- | --- | --- |
 | 0.1 | 2026-12-10 | First draft. |
 | 0.2 | 2026-12-10 | D1 to D5 decided A, D6 decided B. |
+| 0.3 | 2026-12-11 | D1 revised to C: settings are checked by the engine's read-back and the M4 observation; S-7 keeps the fixture capture and the ⚠ keys. Issue 3 and issue 8's scope follow. |

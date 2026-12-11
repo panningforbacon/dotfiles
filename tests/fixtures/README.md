@@ -2,6 +2,9 @@
 
 Saved output of system commands, fed to the parsers under test (ADR-0004).
 Each file holds exactly what the command printed on stdout, nothing else.
+The `defaults/` captures are the exception: each keeps stdout and stderr in
+their own files, `<name>.stdout.txt` and `<name>.stderr.txt`, both kept even
+when empty (spike S-7).
 
 | File | Command | Origin |
 | --- | --- | --- |
@@ -73,3 +76,13 @@ Each file holds exactly what the command printed on stdout, nothing else.
 | `gh/ssh-key-list-both-2.106.1.txt` | `gh ssh-key list`, output not a terminal; exit 0 | Constructed from gh 2.106.1's `pkg/cmd/ssh-key/list/list.go`: no header, fields separated by tabs in the order title, key, added (RFC 3339), ID, type. The terminal view orders the columns differently. The key is spike S-8's deleted throwaway public key; the titles and IDs are made up |
 | `gh/ssh-key-list-authentication-only-2.106.1.txt` | same | Constructed as above: the key registered for authentication only |
 | `gh/ssh-key-list-empty-2.106.1.txt` | same, no keys on the account; exit 0 | Constructed as above and empty: when output is not a terminal, gh prints nothing for an empty list and exits 0 |
+| `defaults/read-bool-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read com.apple.dock autohide`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. A boolean prints as `1` or `0`. stderr is empty |
+| `defaults/read-type-bool-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read-type com.apple.dock autohide`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. stderr is empty |
+| `defaults/read-int-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read NSGlobalDomain KeyRepeat`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. stderr is empty |
+| `defaults/read-type-int-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read-type NSGlobalDomain KeyRepeat`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. stderr is empty |
+| `defaults/read-float-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read com.apple.dock autohide-time-modifier`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. stderr is empty |
+| `defaults/read-type-float-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read-type com.apple.dock autohide-time-modifier`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. stderr is empty |
+| `defaults/read-string-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read com.apple.dock mineffect`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. A string prints without quotes. stderr is empty |
+| `defaults/read-type-string-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read-type com.apple.dock mineffect`; exit 0 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. stderr is empty |
+| `defaults/read-missing-key-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read com.apple.dock S7NoSuchKey`; exit 1 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. stdout is empty; the error line is on stderr. Parsers rely on the exit code and the empty stdout, not on the wording |
+| `defaults/read-type-missing-key-captured-27.2.1.stdout.txt`, `.stderr.txt` | `/usr/bin/defaults read-type com.apple.dock S7NoSuchKey`; exit 1 | Captured on the development Mac, macOS 27.2.1 (26B131), spike S-7. Same as above: stdout empty, the same error line on stderr |
