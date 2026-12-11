@@ -266,6 +266,9 @@ esac' > $WORK/scutil
         0 get-ComputerName-captured-26.6.2.txt     ComputerName  "rc=0 reply=[Bacon’s MacBook Pro]"
         0 get-LocalHostName-captured-26.6.2.txt    LocalHostName 'rc=0 reply=[Bacons-MacBook-Pro]'
         1 get-HostName-not-set-captured-26.6.2.txt HostName      'rc=1 reply=[]'
+        0 get-ComputerName-captured-27.2.1.txt     ComputerName  "rc=0 reply=[Bacon's MacBook Pro]"
+        0 get-LocalHostName-captured-27.2.1.txt    LocalHostName 'rc=0 reply=[Bacons-MacBook-Pro]'
+        0 get-HostName-captured-27.2.1.txt         HostName      'rc=0 reply=[Bacons-MacBook-Pro]'
       End
       It "reads $2 (exit $1)"
         When call state_of_fixture $1 $2 $3

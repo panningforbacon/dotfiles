@@ -96,6 +96,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
     Describe 'reads the state from a fixture'
       Parameters
         off-captured-26.6.2  off
+        on-captured-27.2.1   on
         on                   on
         block-all            strict
       End
@@ -137,6 +138,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
     Describe 'reads the state from a fixture'
       Parameters
         on-captured-26.6.2  on
+        on-captured-27.2.1  on
         off                 off
         encrypting          encrypting
         decrypting          decrypting
@@ -345,6 +347,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
     Describe 'check mode prints the same line as a normal run'
       Parameters
         on-captured-26.6.2
+        on-captured-27.2.1
         off
         encrypting
         unrecognized
@@ -367,6 +370,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
     Describe 'never enables FileVault'
       Parameters
         on-captured-26.6.2
+        on-captured-27.2.1
         off
         encrypting
         decrypting

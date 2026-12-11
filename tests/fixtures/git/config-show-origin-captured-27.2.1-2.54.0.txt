@@ -1,0 +1,1 @@
+global	file:/var/folders/xx/placeholder/T/i90/gitconfig-probe	12345+bacon@users.noreply.github.com
