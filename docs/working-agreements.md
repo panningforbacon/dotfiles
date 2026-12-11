@@ -19,7 +19,7 @@ A story is done when all of the following hold. Spikes and chores use the items 
 - [ ] Every new output line goes through `log` and follows §8.5 as amended by CR-18 (FR-15.4), or falls under the Homebrew or mise passthrough exception (CR-10, CR-28).
 - [ ] No secrets or personal identifiers in code, fixtures or commit messages (NFR-3).\*
 - [ ] Docs updated where behavior or a decision changed: README, `docs/architecture.md`, or an ADR (a new ADR if a decision was reversed).\*
-- [ ] Merged to `main` through a pull request that closes the issue; `main` is runnable afterwards.\*
+- [ ] Merged to `main` through a pull request that closes the issue; `main` is runnable afterwards.\* A chore that changes no file in the repo, such as a live verification, is closed by hand instead (§4, "Other situations").
 
 ## 2. Branching
 
@@ -88,6 +88,7 @@ No automation: every step below is done in the GitHub web page or with plain `gi
 - **Work turned out bigger than the issue.** Don't grow the issue. Finish what it asks, then open a new issue for the rest and mention the original (`Follow-up to #7`).
 - **Found a bug while working on something else.** Open a new issue right away, label it, and leave it in the backlog. Don't fix it on the current branch.
 - **Issue no longer needed.** Close it with **Close as not planned**, plus a one-line comment explaining why.
+- **Chore with no repo change.** Record the results as a comment on the issue, tick its acceptance criteria, and close it as **Completed** with a link to that comment. No branch or pull request.
 - **Discussion.** Use the issue's comment box for decisions made mid-story, so the reasoning stays attached to the work.
 
 ## 5. Code review in the development phase
@@ -177,3 +178,4 @@ If a development chat discovers that a requirement is wrong or impossible, it st
 | 1.3 | 2026-12-06 | §6: an accepted ADR may also be edited to follow an approved CR that leaves its decision standing, or to correct an error (sprint 2 planning, D4). |
 | 1.4 | 2026-12-06 | §5.1 to §5.3 added: the first reply in an issue session, the delivery reply, and what follows the live sequence. §5 steps 2, 3, 4 and 6 point to them. §3: no attribution lines. §4 step 7: no merge while a live-sequence box is unticked. |
 | 1.5 | 2026-12-08 | §1: the output rule names mise's passthrough exception beside Homebrew's (CR-28). |
+| 1.6 | 2026-12-10 | §1 and §4: a chore that changes no repo file closes by hand (issue 89, decision 4). |
