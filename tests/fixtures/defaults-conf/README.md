@@ -6,3 +6,7 @@ the manifest parser in `modules/defaults.zsh`. They are not command output.
 Files named for an error each hold one mistake. Their first line is a note,
 so the reported line number is never 1. `adr-example.conf` is the example
 from ADR-0006, copied unchanged.
+
+`engine.conf` feeds the settings engine's tests (ADR-0013): three areas, the
+dock's intents split around another area, a `[logout]` intent, an intent
+with two keys, and every type.
