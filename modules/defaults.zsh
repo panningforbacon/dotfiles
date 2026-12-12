@@ -2,35 +2,84 @@
 # modules/defaults.zsh: the macOS settings stage.
 # Sourced by bin/provision; not executed on its own.
 #
-# For now it manages one item, the screenshot folder. The settings manifest
-# can be read and checked, but the stage does not read it yet, and nothing
-# in it is applied.
+# It manages the screenshot folder and every intent in macos/defaults.conf.
+# Each intent prints one line in the compact settings form, under a block of
+# its own per area: label, current and desired values, result.
 #
-# at source: defines the functions; runs nothing.
+# at source: defines DOTFILES_DEFAULTS, the two remedies, the type words and
+#   the functions; runs nothing.
 # calls:
 #   mod_defaults_run
-#   └── _defaults_screenshot_dir
-#   passed by name to converge:
-#   ├── _defaults_dir_check
-#   ├── _defaults_dir_apply
-#   └── _defaults_dir_verify
-#       └── _defaults_dir_check
-#   _defaults_load_manifest, not called yet
-#   └── _defaults_parse
-#       ├── _defaults_parse_header
-#       └── _defaults_parse_setting
+#   ├── _defaults_load_manifest
+#   │   └── _defaults_parse
+#   │       ├── _defaults_parse_header
+#   │       └── _defaults_parse_setting
+#   ├── _defaults_screenshot_dir
+#   └── _defaults_areas
+#       └── _defaults_area
+#           ├── _defaults_intent_args
+#           └── _defaults_pair
+#               └── _defaults_key
+#                   ├── _defaults_probe
+#                   └── _defaults_key_state
+#                       ├── _defaults_read_state
+#                       ├── _defaults_type_word
+#                       ├── _defaults_same
+#                       └── _defaults_shown
+#   passed by name to converge: _defaults_dir_check, _defaults_dir_apply,
+#   _defaults_dir_verify, _defaults_intent_check, _defaults_intent_apply,
+#   _defaults_intent_verify and _defaults_format.
 # outside: log_start, log, log_finish, converge.
 # contract: mod_defaults_run returns 0 when no item failed, 1 otherwise.
-# globals: defines none. Reads HOME.
+#   Readers answer through $REPLY.
+# globals: defines DOTFILES_DEFAULTS, _DEFAULTS_READBACK_REMEDY,
+#   _DEFAULTS_WRITE_REMEDY and _DEFAULTS_TYPE_WORDS. Reads HOME and
+#   DOTFILES_DIR; sets LOG_MODULE.
+
+# The defaults command. Tests point this at a stand-in.
+# idiom: ${name:-word} expands to word when name is unset or empty.
+# idiom: typeset -g declares a global, even if this file is sourced from
+# inside a function, as bin/provision does.
+typeset -g DOTFILES_DEFAULTS=${DOTFILES_DEFAULTS:-/usr/bin/defaults}
+
+# What the user should do after a FAIL on a setting.
+typeset -g _DEFAULTS_READBACK_REMEDY='the key may have no effect on this macOS version: check docs/m4-evidence.md, then fix the key in macos/defaults.conf'
+typeset -g _DEFAULTS_WRITE_REMEDY='fix what defaults reported, then re-run'
+
+# The word defaults read-type prints for each type the manifest declares.
+# idiom: typeset -gA declares a global associative array.
+typeset -gA _DEFAULTS_TYPE_WORDS=(
+  boolean bool
+  integer int
+  float   float
+  string  string
+)
 
 mod_defaults_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   log_start defaults
 
+  # Read the manifest.
+  # First, so a mistake in it stops the stage before anything is written,
+  # the screenshot folder included.
+  if ! _defaults_load_manifest $DOTFILES_DIR/macos/defaults.conf macos/defaults.conf; then
+    log_finish
+    return 1
+  fi
+  local -a rows=( "${reply[@]}" )
+
+  # Converge.
+  # A failed item does not stop the stage, so one run reports every
+  # setting that needs attention.
   # idiom: local -i declares an integer.
   local -i failed=0
   _defaults_screenshot_dir || failed=1
+  _defaults_areas "${rows[@]}" || failed=1
 
+  # Finish the stage's own block.
+  # LOG_MODULE is set directly: log_start would zero the counts of the
+  # screenshot folder.
+  LOG_MODULE=defaults
   log_finish
   return $failed
 }
@@ -94,6 +143,232 @@ _defaults_dir_verify() {
   _defaults_dir_check $1
 }
 
+# _defaults_areas <row fields...>
+# Converges each area, in the order its first header appears. Returns 0, or
+# 1 when any intent failed.
+_defaults_areas() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local -a rows=( "$@" ) areas
+  local area
+  local -i i failed=0
+  # A row is eight fields, the area second.
+  for (( i = 2; i <= $#rows; i += 8 )); do
+    areas+=( $rows[i] )
+  done
+  # idiom: (u) keeps the first of each repeated element, in order.
+  for area in ${(u)areas}; do
+    _defaults_area $area "${rows[@]}" || failed=1
+  done
+  return $failed
+}
+
+# _defaults_area <area> <row fields...>
+# One block for the area: a start line, one line per intent, a finish line.
+# Returns 0, or 1 when any intent failed.
+_defaults_area() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local area=$1
+  shift
+  local -a rows=( "$@" ) intents
+  local n
+  local -i i failed=0 label_width=0 value_width=0
+
+  # Collect the area's intents.
+  for (( i = 1; i <= $#rows; i += 8 )); do
+    [[ $rows[i+1] == $area ]] && intents+=( $rows[i] )
+  done
+  intents=( ${(u)intents} )
+
+  log_start defaults.$area
+
+  # Measure the columns.
+  # The lines align only if both widths are known before the first line,
+  # so every key of the area is read once here. This reads and never
+  # writes, in check mode too.
+  # idiom: ${#name} is the length of the value, in characters.
+  for n in $intents; do
+    _defaults_intent_args $n "${rows[@]}"
+    (( ${#reply[1]} > label_width )) && label_width=${#reply[1]}
+    # idiom: "${(@)reply[3,-1]}" is the elements from the third to the
+    # last, each kept whole, empty ones too.
+    _defaults_pair "${(@)reply[3,-1]}"
+    (( ${#REPLY} > value_width )) && value_width=${#REPLY}
+  done
+  (( label_width += 4, value_width += 4 ))
+
+  # Converge each intent.
+  # Everything the steps and the formatter need travels in the arguments,
+  # because converge runs each of them in a subshell.
+  for n in $intents; do
+    _defaults_intent_args $n "${rows[@]}"
+    converge --format _defaults_format "$reply[1]" 'the declared value' \
+      "$_DEFAULTS_READBACK_REMEDY" \
+      _defaults_intent_check _defaults_intent_apply _defaults_intent_verify \
+      $label_width $value_width "${reply[@]}" || failed=1
+  done
+
+  log_finish
+  return $failed
+}
+
+# _defaults_intent_args <intent number> <row fields...>
+# Sets reply to the intent's label, its logout flag, then domain, key, type
+# and value for each of its keys, in file order.
+_defaults_intent_args() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local n=$1
+  shift
+  local -a rows=( "$@" ) out
+  local -i i
+  for (( i = 1; i <= $#rows; i += 8 )); do
+    [[ $rows[i] == $n ]] || continue
+    # idiom: $#out is the number of elements; (( )) is true when it is not 0.
+    (( $#out )) || out=( "$rows[i+2]" $rows[i+3] )
+    out+=( "${(@)rows[i+4,i+7]}" )
+  done
+  reply=( "${out[@]}" )
+}
+
+# The three steps and the formatter receive the same arguments: label
+# width, value width, label, logout flag, then four fields per key. The
+# steps skip the first four.
+
+# Prints current and desired values of the key the line shows; returns 0
+# only when every key holds its declared value and type.
+_defaults_intent_check() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  shift 4
+  if _defaults_pair "$@"; then
+    print -r -- "$REPLY"
+  else
+    print -r -- "$REPLY"
+    return 1
+  fi
+}
+
+# Writes every key in file order, and stops at the first write that fails,
+# printing what defaults reported.
+_defaults_intent_apply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  shift 4
+  local out
+  local -i i rc
+  for (( i = 1; i <= $#; i += 4 )); do
+    # idiom: ${@[i]} is the i-th argument. Each value stays one argument and
+    # is never run, so a value cannot become a command.
+    if ! out=$($DOTFILES_DEFAULTS write "${@[i]}" "${@[i+1]}" -${@[i+2]} "${@[i+3]}" < /dev/null 2>&1); then
+      rc=$?
+      print -r -- "${out:-defaults write exited $rc}"
+      return 1
+    fi
+  done
+  print -r -- written
+}
+
+# Reads every key back. Prints the first value that is not the declared
+# one, with its type when that differs too.
+_defaults_intent_verify() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  shift 4
+  local -i i
+  for (( i = 1; i <= $#; i += 4 )); do
+    if ! _defaults_key "${@[i]}" "${@[i+1]}" "${@[i+2]}" "${@[i+3]}"; then
+      print -r -- "$REPLY"
+      return 1
+    fi
+  done
+  print -r -- 'as declared'
+}
+
+# _defaults_format <outcome> <observed> <result> <found> <label width> <value width> <label> <logout> [keys...]
+# Prints the compact line: the label and its dots, the values padded to the
+# area's value column, then the result.
+_defaults_format() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local outcome=$1 observed=$2 result=$3 found=$4 label=$7 none='' dots pair
+  local -i label_width=$5 value_width=$6 logout=$8 count
+
+  # Pad the label.
+  # One space, then dots up to the label column, never fewer than three.
+  # idiom: ${(l:n::.:)none} pads the empty value on the left with dots to n
+  # characters.
+  count=$(( label_width - ${#label} - 1 ))
+  (( count < 3 )) && count=3
+  dots=${(l:$count::.:)none}
+
+  # Pad the values.
+  # idiom: ${(r:n:)var} pads on the right with spaces to n characters, and
+  # cuts a longer value, so it is used only when the value is shorter. A
+  # value that grew since the columns were measured keeps two spaces.
+  if (( ${#observed} < value_width )); then
+    pair=${(r:$value_width:)observed}
+  else
+    pair="$observed  "
+  fi
+
+  # Name the result.
+  case $outcome in
+    (ok)            result='no change' ;;
+    (diff)          result='would change' ;;
+    (changed)       result=verified
+                    (( logout )) && result+=' · needs logout' ;;
+    (verify-failed) result="read-back: $found — $_DEFAULTS_READBACK_REMEDY" ;;
+    (apply-failed)  result="write failed: $result — $_DEFAULTS_WRITE_REMEDY" ;;
+    (*)             return 1 ;;
+  esac
+  print -r -- "$label $dots  $pair$result"
+}
+
+# _defaults_pair <domain> <key> <type> <value> [...]
+# Sets REPLY to "<current> → <desired>" for the first key that is not as
+# declared, or for the first key when all are. Returns 0 only when all are.
+_defaults_pair() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local first=''
+  local -i i
+  for (( i = 1; i <= $#; i += 4 )); do
+    if ! _defaults_key "${@[i]}" "${@[i+1]}" "${@[i+2]}" "${@[i+3]}"; then
+      REPLY="$REPLY → ${@[i+3]}"
+      return 1
+    fi
+    (( i == 1 )) && first="$REPLY → ${@[i+3]}"
+  done
+  REPLY=$first
+}
+
+# _defaults_key <domain> <key> <type> <value>
+# Reads one key. Sets REPLY to its value as shown on the line; returns 0
+# when it holds the declared value with the declared type.
+_defaults_key() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local read_out type_out
+  local -i read_rc type_rc
+  _defaults_probe read "$1" "$2"
+  read_rc=$? read_out=$REPLY
+  _defaults_probe read-type "$1" "$2"
+  type_rc=$? type_out=$REPLY
+  _defaults_key_state "$3" "$4" $read_rc "$read_out" $type_rc "$type_out"
+}
+
+# _defaults_probe <read or read-type> <domain> <key>
+# Sets REPLY to the command's stdout and returns its status. stdin is
+# empty, so defaults never waits for input. stderr is dropped: a missing
+# key is told apart by its status and its empty stdout, never by the
+# wording, which can change between macOS versions.
+_defaults_probe() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local out
+  # idiom: a plain assignment from $(...) has the exit status of the
+  # command inside.
+  if out=$($DOTFILES_DEFAULTS $1 "$2" "$3" < /dev/null 2> /dev/null); then
+    REPLY=$out
+  else
+    local -i rc=$?
+    REPLY=$out
+    return $rc
+  fi
+}
+
 # The settings manifest is read as text. Its lines are split into words the
 # way the shell would split them, so quotes work, but nothing in a line is
 # ever run or expanded.
@@ -131,6 +406,120 @@ _defaults_load_manifest() {
 }
 
 # Everything below takes text and is pure.
+
+# _defaults_key_state <type> <declared value> <read status> <read stdout> <read-type status> <read-type stdout>
+# Sets REPLY to the value as shown: as read, a bool as true or false,
+# (unset), (unreadable), or the value with its stored type when that type is
+# not the declared one, such as "1 (integer)". Returns 0 only for the
+# declared value with the declared type.
+_defaults_key_state() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local type=$1 declared=$2 current word
+
+  # Read the value.
+  _defaults_read_state $3 "$4"
+  case $? in
+    (1) REPLY='(unset)';      return 1 ;;
+    (2) REPLY='(unreadable)'; return 1 ;;
+  esac
+  current=$REPLY
+
+  # Read the type.
+  # A key whose value reads but whose type does not is unreadable too.
+  if ! _defaults_type_word $5 "$6"; then
+    REPLY='(unreadable)'
+    return 1
+  fi
+  word=$REPLY
+  # idiom: ${assoc[key]-} expands to nothing when the key is absent.
+  if [[ ${_DEFAULTS_TYPE_WORDS[$word]-} != $type ]]; then
+    REPLY="$current ($word)"
+    return 1
+  fi
+
+  # Compare.
+  _defaults_shown $type "$current"
+  local shown=$REPLY
+  if _defaults_same $type "$current" "$declared"; then
+    REPLY=$shown
+  else
+    REPLY=$shown
+    return 1
+  fi
+}
+
+# _defaults_read_state <status> <stdout>
+# What defaults read printed. Sets REPLY to the value and returns 0; returns
+# 1 for a missing key, which exits 1 with nothing on stdout; returns 2 for
+# anything else.
+_defaults_read_state() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  REPLY=''
+  if (( $1 == 0 )); then
+    REPLY=$2
+  elif (( $1 == 1 )) && [[ -z $2 ]]; then
+    return 1
+  else
+    return 2
+  fi
+}
+
+# _defaults_type_word <status> <stdout>
+# What defaults read-type printed, which reads "Type is <word>". Sets REPLY
+# to the word and returns 0; returns 1 for a missing key, 2 for anything
+# else.
+_defaults_type_word() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL EXTENDED_GLOB
+  REPLY=''
+  # idiom: [^ ...]## is one or more characters that are not in the
+  # brackets, so the word is a single word on a single line.
+  if (( $1 == 0 )) && [[ $2 == 'Type is '[^[:space:]]## ]]; then
+    REPLY=${2#'Type is '}
+  elif (( $1 == 1 )) && [[ -z $2 ]]; then
+    return 1
+  else
+    return 2
+  fi
+}
+
+# _defaults_same <type> <current> <declared>
+# Returns 0 when a value read back equals the declared one. A bool reads
+# back as 1 or 0. Numbers compare as numbers, so 0 equals 0.0, and only text
+# that is a number counts as one.
+_defaults_same() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL EXTENDED_GLOB
+  local type=$1 current=$2 declared=$3
+  case $type in
+    (bool)
+      [[ $current == ${${declared/true/1}/false/0} ]]
+      ;;
+    (int)
+      # idiom: inside (( )), a parameter name stands for its value.
+      [[ $current == (|-)[0-9]## ]] && (( current == declared ))
+      ;;
+    (float)
+      [[ $current == (|-)[0-9]##(|.[0-9]##) ]] && (( current == declared ))
+      ;;
+    (*)
+      # idiom: the quoted right side of == matches as text, not as a pattern.
+      [[ $current == "$declared" ]]
+      ;;
+  esac
+}
+
+# _defaults_shown <type> <value read>
+# Sets REPLY to the value as the line shows it: a bool as true or false,
+# anything else as read.
+_defaults_shown() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  REPLY=$2
+  if [[ $1 == bool ]]; then
+    case $2 in
+      (1) REPLY=true ;;
+      (0) REPLY=false ;;
+    esac
+  fi
+}
 
 # _defaults_parse <text> <home>
 # Sets reply to one row of eight fields per setting, in file order: intent
