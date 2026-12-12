@@ -1,9 +1,13 @@
-# Fixture tests for modules/defaults.zsh (FR-10.1, FR-10.4, FR-14, FR-16.1,
-# CR-18, ADR-0006). The manifest parser reads the small manifests in
+# Fixture tests for modules/defaults.zsh (FR-10.1, FR-10.2, FR-10.4, FR-14,
+# FR-15.1, FR-16.1, CR-18, ADR-0006, ADR-0013; issue 94 decisions 1 to 3).
+# The manifest parser reads the small manifests in
 # tests/fixtures/defaults-conf/.
 # The real lib/log.zsh and lib/converge.zsh are loaded and the stage runs
-# against a temporary HOME, so real folders are created and read back without
-# touching the machine. Only the clock is stubbed.
+# against a temporary HOME and a temporary checkout, so real folders are
+# created and read back without touching the machine. The clock and defaults
+# are stand-ins. The defaults stand-in keeps each key in two files, its type
+# and its value. The read parsers are also tested against spike S-7's
+# captures from macOS 27, listed in tests/fixtures/README.md.
 
 Describe 'modules/defaults.zsh'
   Include "$SHELLSPEC_PROJECT_ROOT/lib/log.zsh"
@@ -14,13 +18,94 @@ Describe 'modules/defaults.zsh'
 
   FAKE_HOME="$SHELLSPEC_TMPBASE/home"
   SHOTS="$FAKE_HOME/Desktop/Screenshots"
+  WORK="$SHELLSPEC_TMPBASE/defaults"
+  MANIFESTS="$SHELLSPEC_PROJECT_ROOT/tests/fixtures/defaults-conf"
 
+  # The stand-in for defaults. It records every call in defaults-calls and
+  # keeps each key under state/<domain>/<key>, as a .type file holding
+  # the word read-type prints and a .value file holding what read prints.
+  # A missing key answers as macOS 27 does: exit 1, nothing on stdout.
+  # Control files change its answers: read-broken makes every read fail
+  # with exit 2; write-fails makes every write fail with a message;
+  # write-noop makes writes succeed without effect; write-as-integer stores
+  # every write with the integer type. It uses builtins only, apart from
+  # mkdir.
+  write_defaults_stub() {
+    print -r -- '#!/bin/zsh -f
+dir=${0:A:h}
+print -r -- "$*" >> $dir/defaults-calls
+f=$dir/state/$2/$3
+case $1 in
+  (read|read-type)
+    [[ -e $dir/read-broken ]] && { print -u2 -r -- "read broken"; exit 2 }
+    if [[ ! -e $f.value ]]; then
+      print -u2 -r -- "Error: Could not find key '"'"'$3'"'"' in domain '"'"'$2'"'"'."
+      exit 1
+    fi
+    if [[ $1 == read ]]; then
+      print -r -- "$(<$f.value)"
+    else
+      print -r -- "Type is $(<$f.type)"
+    fi
+    ;;
+  (write)
+    [[ -e $dir/write-fails ]] && { print -u2 -r -- "Could not write domain $2; exiting"; exit 1 }
+    [[ -e $dir/write-noop ]] && exit 0
+    value=$5
+    case $4 in
+      (-bool)   word=boolean; if [[ $value == true ]]; then value=1; else value=0; fi ;;
+      (-int)    word=integer ;;
+      (-float)  word=float ;;
+      (-string) word=string ;;
+      (*)       exit 64 ;;
+    esac
+    [[ -e $dir/write-as-integer ]] && word=integer
+    mkdir -p $dir/state/$2
+    print -r -- "$value" > $f.value
+    print -r -- "$word" > $f.type
+    ;;
+  (*)
+    exit 64
+    ;;
+esac' > $WORK/defaults
+    chmod +x $WORK/defaults
+  }
+
+  # holds <domain> <key> <type word> <value>: what the Mac holds before the run.
+  holds() {
+    mkdir -p $WORK/state/$1
+    print -r -- "$4" > $WORK/state/$1/$2.value
+    print -r -- "$3" > $WORK/state/$1/$2.type
+  }
+
+  # state_of <domain> <key>: what the stand-in holds, as "<type word> <value>".
+  state_of() {
+    if [[ -e $WORK/state/$1/$2.value ]]; then
+      print -r -- "$(<$WORK/state/$1/$2.type) $(<$WORK/state/$1/$2.value)"
+    else
+      print -r -- unset
+    fi
+  }
+
+  # writes: the write calls the stand-in received, one per line.
+  writes() { [[ -e $WORK/defaults-calls ]] && print -rl -- ${(M)${(f)"$(<$WORK/defaults-calls)"}:#write *} }
+
+  # use <fixture>: the manifest the stage reads.
+  use() { cp $MANIFESTS/$1 $WORK/checkout/macos/defaults.conf }
+
+  # Every example starts from the manifest of notes only, so the screenshot
+  # folder examples see exactly the lines they saw before the manifest was
+  # read.
   setup() {
     unset NO_COLOR CHECK_MODE
     LOG_MODULE=provision; LOG_COUNTS=()
-    rm -rf $FAKE_HOME
-    mkdir -p $FAKE_HOME/Desktop
+    rm -rf $FAKE_HOME $WORK
+    mkdir -p $FAKE_HOME/Desktop $WORK/checkout/macos
     HOME=$FAKE_HOME
+    write_defaults_stub
+    use notes-only.conf
+    DOTFILES_DIR=$WORK/checkout
+    DOTFILES_DEFAULTS=$WORK/defaults
   }
   BeforeEach 'setup'
 
@@ -133,6 +218,246 @@ Describe 'modules/defaults.zsh'
       The status should equal 0
       The line 2 of stdout should equal '10:41:02  DIFF     [defaults]        Screenshots folder: not a folder — would change'
       The contents of file "$SHOTS" should equal 'keep me'
+    End
+  End
+
+  # engine.conf on a Mac that holds none of its keys. Labels are padded to
+  # the area's longest label plus 4, values to its longest pair plus 4.
+  DOCK_ICON='icon size ..........  (unset) → 48       verified'
+  DOCK_RECENTS='hide recent apps ...  (unset) → false    verified'
+  DOCK_DELAY='auto-hide delay ....  (unset) → 0        verified'
+  READBACK='the key may have no effect on this macOS version: check docs/m4-evidence.md, then fix the key in macos/defaults.conf'
+
+  Describe 'the settings intents (ADR-0013)'
+    BeforeEach 'use engine.conf'
+
+    It 'a first run: one block per area in file order, one compact line per intent, then the stage finish'
+      When call mod_defaults_run
+      The status should equal 0
+      The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [defaults]        Screenshots folder: created — verified'
+      The line 3 of stdout should equal '10:41:02  ▶        [defaults.dock]   start'
+      The line 4 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_ICON"
+      The line 5 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_RECENTS"
+      The line 6 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_DELAY"
+      The line 7 of stdout should equal '10:41:02  ■        [defaults.dock]   finish — 3 changed · 0 ok · 0 failed'
+      The line 8 of stdout should equal '10:41:02  ▶        [defaults.finder]  start'
+      The line 9 of stdout should equal '10:41:02  CHANGED  [defaults.finder]  list view default ...  (unset) → Nlsv    verified · needs logout'
+      The line 10 of stdout should equal '10:41:02  ■        [defaults.finder]  finish — 1 changed · 0 ok · 0 failed'
+      The line 11 of stdout should equal '10:41:02  ▶        [defaults.trackpad]  start'
+      The line 12 of stdout should equal '10:41:02  CHANGED  [defaults.trackpad]  tap to click ...  (unset) → true    verified'
+      The line 13 of stdout should equal '10:41:02  ■        [defaults.trackpad]  finish — 1 changed · 0 ok · 0 failed'
+      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
+      The lines of stdout should equal 14
+      The stderr should equal ''
+    End
+
+    It 'writes every key with its declared type, as the stand-in shows'
+      run_and_show() {
+        mod_defaults_run > /dev/null
+        state_of com.apple.dock tilesize
+        state_of com.apple.dock show-recents
+        state_of com.apple.finder FXPreferredViewStyle
+        state_of com.apple.dock autohide-delay
+        state_of com.apple.AppleMultitouchTrackpad Clicking
+        state_of NSGlobalDomain com.apple.mouse.tapBehavior
+      }
+      When call run_and_show
+      The output should equal "integer 48
+boolean 0
+string Nlsv
+float 0
+boolean 1
+integer 1"
+    End
+
+    It 'a second consecutive run: OK and no change on every line, and nothing written (FR-14.1, M3)'
+      run_twice() { mod_defaults_run > /dev/null; : > $WORK/defaults-calls; mod_defaults_run }
+      When call run_twice
+      The status should equal 0
+      The line 4 of stdout should equal '10:41:02  OK       [defaults.dock]   icon size ..........  48 → 48          no change'
+      The line 5 of stdout should equal '10:41:02  OK       [defaults.dock]   hide recent apps ...  false → false    no change'
+      The line 6 of stdout should equal '10:41:02  OK       [defaults.dock]   auto-hide delay ....  0 → 0            no change'
+      The line 9 of stdout should equal '10:41:02  OK       [defaults.finder]  list view default ...  Nlsv → Nlsv    no change'
+      The line 12 of stdout should equal '10:41:02  OK       [defaults.trackpad]  tap to click ...  true → true    no change'
+      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 1 ok · 0 failed'
+      The value "$(writes)" should equal ''
+    End
+
+    It 'check mode: DIFF and would change; nothing is written (FR-16.1)'
+      CHECK_MODE=1
+      When call mod_defaults_run
+      The status should equal 0
+      The line 4 of stdout should equal '10:41:02  DIFF     [defaults.dock]   icon size ..........  (unset) → 48       would change'
+      The line 9 of stdout should equal '10:41:02  DIFF     [defaults.finder]  list view default ...  (unset) → Nlsv    would change'
+      The value "$(writes)" should equal ''
+      The value "$(state_of com.apple.dock tilesize)" should equal unset
+      The value "${LOG_COUNTS[defaults.dock:would_change]}" should equal 3
+    End
+
+    It 'compares by type: 0.0 equals a declared 0, and only the differing intent is written'
+      holds com.apple.dock tilesize integer 48
+      holds com.apple.dock show-recents boolean 0
+      holds com.apple.dock autohide-delay float 0.0
+      holds com.apple.finder FXPreferredViewStyle string icnv
+      When call mod_defaults_run
+      The line 4 of stdout should equal '10:41:02  OK       [defaults.dock]   icon size ..........  48 → 48          no change'
+      The line 5 of stdout should equal '10:41:02  OK       [defaults.dock]   hide recent apps ...  false → false    no change'
+      The line 6 of stdout should equal '10:41:02  OK       [defaults.dock]   auto-hide delay ....  0.0 → 0          no change'
+      The line 9 of stdout should equal '10:41:02  CHANGED  [defaults.finder]  list view default ...  icnv → Nlsv    verified · needs logout'
+      The value "$(writes | grep -c com.apple.dock)" should equal 0
+    End
+
+    It 'a key stored with another type differs, shows that type, and is rewritten with the declared one'
+      holds com.apple.dock show-recents integer 0
+      When call mod_defaults_run
+      The line 5 of stdout should equal '10:41:02  CHANGED  [defaults.dock]   hide recent apps ...  0 (integer) → false    verified'
+      The value "$(state_of com.apple.dock show-recents)" should equal 'boolean 0'
+    End
+
+    It 'an intent with several keys shows the first that differs, and writes every key'
+      holds com.apple.AppleMultitouchTrackpad Clicking boolean 1
+      When call mod_defaults_run
+      The line 12 of stdout should equal '10:41:02  CHANGED  [defaults.trackpad]  tap to click ...  (unset) → 1    verified'
+      The value "$(writes | grep -c -E 'Clicking|tapBehavior')" should equal 2
+    End
+
+    It 'a write without effect: one FAIL with the read-back and the remedy; the stage goes on and returns 1 (FR-10.2)'
+      : > $WORK/write-noop
+      When call mod_defaults_run
+      The status should equal 1
+      The line 1 of stderr should equal "10:41:02  FAIL     [defaults.dock]   icon size ..........  (unset) → 48       read-back: (unset) — $READBACK"
+      The lines of stderr should equal 5
+      The line 4 of stdout should equal '10:41:02  ■        [defaults.dock]   finish — 0 changed · 0 ok · 3 failed'
+      The line 8 of stdout should equal '10:41:02  ■        [defaults.trackpad]  finish — 0 changed · 0 ok · 1 failed'
+      The line 9 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
+      The lines of stdout should equal 9
+    End
+
+    It 'a read-back with the wrong type: FAIL shows the value and its type'
+      : > $WORK/write-as-integer
+      When call mod_defaults_run
+      The status should equal 1
+      The line 4 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_ICON"
+      The line 1 of stderr should equal "10:41:02  FAIL     [defaults.dock]   hide recent apps ...  (unset) → false    read-back: 0 (integer) — $READBACK"
+    End
+
+    It 'a failed write: FAIL quotes defaults and stops that intent at its first key'
+      : > $WORK/write-fails
+      When call mod_defaults_run
+      The status should equal 1
+      The line 1 of stderr should equal '10:41:02  FAIL     [defaults.dock]   icon size ..........  (unset) → 48       write failed: Could not write domain com.apple.dock; exiting — fix what defaults reported, then re-run'
+      The stdout should include '[defaults.dock]   finish — 0 changed · 0 ok · 3 failed'
+      The value "$(writes | grep -c -E 'Clicking|tapBehavior')" should equal 1
+    End
+
+    It 'a key that cannot be read shows (unreadable) and counts as different'
+      CHECK_MODE=1
+      : > $WORK/read-broken
+      When call mod_defaults_run
+      The status should equal 0
+      The line 4 of stdout should equal '10:41:02  DIFF     [defaults.dock]   icon size ..........  (unreadable) → 48       would change'
+    End
+
+    It 'a mistake in the manifest: one FAIL, nothing written, no folder created, returns 1 (issue 94 decision 3)'
+      use bool-maybe.conf
+      When call mod_defaults_run
+      The status should equal 1
+      The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start'
+      The line 2 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 1 failed'
+      The lines of stdout should equal 2
+      The stderr should start with '10:41:02  FAIL     [defaults]        macos/defaults.conf: line 3:'
+      The value "$(kind_of_shots)" should equal missing
+      The path "$WORK/defaults-calls" should not be exist
+    End
+
+    It 'a missing manifest: one FAIL, and the stage stops'
+      rm $WORK/checkout/macos/defaults.conf
+      When call mod_defaults_run
+      The status should equal 1
+      The stdout should equal '10:41:02  ▶        [defaults]        start
+10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 1 failed'
+      The stderr should equal '10:41:02  FAIL     [defaults]        macos/defaults.conf: missing — restore it with git checkout -- macos/defaults.conf, then re-run'
+      The value "$(kind_of_shots)" should equal missing
+    End
+  End
+
+  Describe 'reading defaults output (pure; spike S-7 captures from macOS 27)'
+    S7="$SHELLSPEC_PROJECT_ROOT/tests/fixtures/defaults"
+    # The stdout of a capture; the exit codes are listed in the README.
+    out_of() { print -r -- "$(<$S7/$1-captured-27.2.1.stdout.txt)" }
+
+    Describe '_defaults_read_state'
+      Parameters
+        read-bool         0  'rc=0 reply=[1]'
+        read-int          0  'rc=0 reply=[2]'
+        read-float        0  'rc=0 reply=[0.25]'
+        read-string       0  'rc=0 reply=[scale]'
+        read-missing-key  1  'rc=1 reply=[]'
+      End
+
+      It "reads $1 (exit $2)"
+        read_capture() { _defaults_read_state $2 "$(out_of $1)"; print -r -- "rc=$? reply=[$REPLY]" }
+        When call read_capture $1 $2
+        The output should equal "$3"
+      End
+    End
+
+    Describe '_defaults_type_word'
+      Parameters
+        read-type-bool         0  'rc=0 reply=[boolean]'
+        read-type-int          0  'rc=0 reply=[integer]'
+        read-type-float        0  'rc=0 reply=[float]'
+        read-type-string       0  'rc=0 reply=[string]'
+        read-type-missing-key  1  'rc=1 reply=[]'
+      End
+
+      It "reads $1 (exit $2)"
+        type_capture() { _defaults_type_word $2 "$(out_of $1)"; print -r -- "rc=$? reply=[$REPLY]" }
+        When call type_capture $1 $2
+        The output should equal "$3"
+      End
+    End
+
+    Describe 'anything else is unreadable, never a missing key'
+      Parameters
+        _defaults_read_state  1    'some output'
+        _defaults_read_state  2    ''
+        _defaults_type_word   0    'Type is'
+        _defaults_type_word   0    $'Type is boolean\nType is string'
+        _defaults_type_word   0    'type is boolean'
+        _defaults_type_word   1    'some output'
+      End
+
+      It "$1 refuses exit $2 with [$3]"
+        verdict() { $1 $2 "$3"; print -r -- "rc=$?" }
+        When call verdict "$1" "$2" "$3"
+        The output should equal 'rc=2'
+      End
+    End
+
+    Describe '_defaults_key_state'
+      Parameters
+        bool    true   0 '1'      0 'Type is boolean'  'rc=0 reply=[true]'
+        bool    true   0 '0'      0 'Type is boolean'  'rc=1 reply=[false]'
+        bool    false  0 '1'      0 'Type is integer'  'rc=1 reply=[1 (integer)]'
+        int     48     0 '48'     0 'Type is integer'  'rc=0 reply=[48]'
+        int     48     0 '48.0'   0 'Type is float'    'rc=1 reply=[48.0 (float)]'
+        float   0      0 '0.0'    0 'Type is float'    'rc=0 reply=[0.0]'
+        float   0.25   0 '0.5'    0 'Type is float'    'rc=1 reply=[0.5]'
+        string  Nlsv   0 'Nlsv'   0 'Type is string'   'rc=0 reply=[Nlsv]'
+        string  '*'    0 'Nlsv'   0 'Type is string'   'rc=1 reply=[Nlsv]'
+        string  a      0 'a'      0 'Type is data'     'rc=1 reply=[a (data)]'
+        int     48     1 ''       1 ''                 'rc=1 reply=[(unset)]'
+        int     48     2 ''       2 ''                 'rc=1 reply=[(unreadable)]'
+        int     48     0 '48'     1 ''                 'rc=1 reply=[(unreadable)]'
+      End
+
+      It "$1 $2, read [$4], typed [$6]: $7"
+        key_state() { _defaults_key_state "$@"; print -r -- "rc=$? reply=[$REPLY]" }
+        When call key_state "$1" "$2" "$3" "$4" "$5" "$6"
+        The output should equal "$7"
+      End
     End
   End
 
@@ -312,6 +637,12 @@ Describe 'modules/defaults.zsh'
   Describe 'conventions'
     It 'uses the -f shebang (DEC-18)'
       The line 1 of contents of file "$SHELLSPEC_PROJECT_ROOT/modules/defaults.zsh" should equal '#!/bin/zsh -f'
+    End
+
+    It 'reads the real defaults by default'
+      default_defaults() { /bin/zsh -f -c "unset DOTFILES_DEFAULTS; source ${(q)SHELLSPEC_PROJECT_ROOT}/modules/defaults.zsh; print -r -- \$DOTFILES_DEFAULTS" }
+      When call default_defaults
+      The stdout should equal '/usr/bin/defaults'
     End
 
     It 'never passes a manifest line to eval (DEC-25)'
