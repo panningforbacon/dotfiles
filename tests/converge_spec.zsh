@@ -275,6 +275,117 @@ converge $* probe present 'fix it' ck ap vf; print -r -- rc=\$?"
     End
   End
 
+  Describe 'format (ADR-0013)'
+    # The formatter stand-in records its arguments and prints them as the
+    # message, so each example shows what converge passed in.
+    stub_format() {
+      print -r -- "format ${(j:|:)@}" >> $CALLS
+      print -r -- "<${(j:|:)@}>"
+      return $FORMAT_RC
+    }
+    fmt_item() {
+      converge --format stub_format 'Screenshots folder' present 'move the file aside, then re-run' \
+        stub_check stub_apply stub_verify /tmp/shots
+    }
+    BeforeEach 'FORMAT_RC=0'
+
+    It 'OK: the formatter gets ok and the check output; its line has no subject'
+      CHECK_SAYS=present; CHECK_RC=0
+      When call fmt_item
+      The status should be success
+      The stdout should equal '10:41:02  OK       [dotfiles]        <ok|present|||/tmp/shots>'
+      The stderr should equal ''
+      The line 2 of contents of file "$CALLS" should equal 'format ok|present|||/tmp/shots'
+      The value "$(counts)" should equal 'ok=1 changed=0 would_change=0 failed=0'
+    End
+
+    It 'DIFF: diff and the check output; apply never called (FR-16.1)'
+      CHECK_MODE=1
+      When call fmt_item
+      The status should be success
+      The stdout should equal '10:41:02  DIFF     [dotfiles]        <diff|missing|||/tmp/shots>'
+      The contents of file "$CALLS" should equal "check /tmp/shots
+format diff|missing|||/tmp/shots"
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=1 failed=0'
+    End
+
+    It 'CHANGED: changed, with all three outputs, after the read-back (CR-18)'
+      When call fmt_item
+      The status should be success
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]        <changed|missing|created|present|/tmp/shots>'
+      The contents of file "$CALLS" should equal "check /tmp/shots
+apply /tmp/shots
+verify /tmp/shots
+format changed|missing|created|present|/tmp/shots"
+      The value "$(counts)" should equal 'ok=0 changed=1 would_change=0 failed=0'
+    End
+
+    It 'FAIL on apply: apply-failed with what apply printed, on stderr; verify never called'
+      APPLY_SAYS='disk full'; APPLY_RC=1
+      When call fmt_item
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal '10:41:02  FAIL     [dotfiles]        <apply-failed|missing|disk full||/tmp/shots>'
+      The contents of file "$CALLS" should equal "check /tmp/shots
+apply /tmp/shots
+format apply-failed|missing|disk full||/tmp/shots"
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
+    End
+
+    It 'FAIL on apply with no output: the result names the function and its exit code'
+      stub_apply() { return 3 }
+      When call fmt_item
+      The status should be failure
+      The stderr should equal '10:41:02  FAIL     [dotfiles]        <apply-failed|missing|stub_apply exited 3||/tmp/shots>'
+    End
+
+    It 'FAIL on verify: verify-failed with all three outputs (FR-10.2)'
+      VERIFY_SAYS=file; VERIFY_RC=1
+      When call fmt_item
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal '10:41:02  FAIL     [dotfiles]        <verify-failed|missing|created|file|/tmp/shots>'
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
+    End
+
+    It 'joins multi-line formatter output into one line'
+      lines_format() { print -r -- one; print -r -- two }
+      lines_item() { converge --format lines_format s d r stub_check stub_apply stub_verify }
+      When call lines_item
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]        one; two'
+    End
+
+    It 'passes every extra argument, unsplit, after the four it adds'
+      multi_format_item() { converge --format stub_format s d r stub_check stub_apply stub_verify 'a b' c }
+      When call multi_format_item
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]        <changed|missing|created|present|a b|c>'
+    End
+
+    Describe 'a formatter that fails leaves the standard line, with the same status'
+      Parameters
+        1  ''           'Screenshots folder: created — verified'
+        0  'silent'     'Screenshots folder: created — verified'
+      End
+
+      It "exit $1${2:+, no output}"
+        FORMAT_RC=$1
+        [[ -n $2 ]] && stub_format() { return 0 }
+        When call fmt_item
+        The status should be success
+        The stdout should equal "10:41:02  CHANGED  [dotfiles]        $3"
+        The value "$(counts)" should equal 'ok=0 changed=1 would_change=0 failed=0'
+      End
+    End
+
+    It 'a failing formatter on a FAIL: the standard FAIL line, still on stderr'
+      FORMAT_RC=1; VERIFY_SAYS=file; VERIFY_RC=1
+      When call fmt_item
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: expected present, found file — move the file aside, then re-run'
+    End
+  End
+
   Describe 'misuse'
     It 'turns a wrong argument count into a FAIL'
       short_call() { converge s d r stub_check stub_apply }
@@ -293,7 +404,7 @@ converge $* probe present 'fix it' ck ap vf; print -r -- rc=\$?"
       The contents of file "$CALLS" should equal ''
     End
 
-    USAGE_OPTION='call converge [--passthrough] subject desired remedy check_fn apply_fn verify_fn [args...]'
+    USAGE_OPTION='call converge [--passthrough | --format fn] subject desired remedy check_fn apply_fn verify_fn [args...]'
 
     It 'turns an unknown option into a FAIL before anything runs, even in check mode'
       CHECK_MODE=1
@@ -320,6 +431,61 @@ converge $* probe present 'fix it' ck ap vf; print -r -- rc=\$?"
       When call data_call
       The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: created — verified'
       The line 2 of contents of file "$CALLS" should equal 'apply --passthrough'
+    End
+
+    It 'turns --format without a function name into a FAIL'
+      no_name_call() { converge --format }
+      When call no_name_call
+      The status should be failure
+      The stdout should equal ''
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--format' needs a function name — $USAGE_OPTION"
+      The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
+    End
+
+    It 'turns an empty function name into the same FAIL'
+      empty_name_call() { converge --format '' s d r stub_check stub_apply stub_verify }
+      When call empty_name_call
+      The status should be failure
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--format' needs a function name — $USAGE_OPTION"
+    End
+
+    It 'turns an undefined formatter into a FAIL before anything runs, even in check mode'
+      CHECK_MODE=1
+      bad_format_call() { converge --format no_such_fn s d r stub_check stub_apply stub_verify }
+      When call bad_format_call
+      The status should be failure
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: 'no_such_fn' is not a function, for 's' — $USAGE_OPTION"
+      The contents of file "$CALLS" should equal ''
+    End
+
+    It 'turns --format after the first argument into a FAIL before anything runs'
+      late_format_call() { converge s --format r stub_check stub_apply stub_verify }
+      When call late_format_call
+      The status should be failure
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--format' must come first, for 's' — $USAGE_OPTION"
+      The contents of file "$CALLS" should equal ''
+    End
+
+    It 'never combines the options: --passthrough after --format is not a function'
+      both_call() { converge --format --passthrough s d r stub_check stub_apply stub_verify }
+      When call both_call
+      The status should be failure
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--passthrough' is not a function, for 's' — $USAGE_OPTION"
+      The contents of file "$CALLS" should equal ''
+    End
+
+    It 'passes --format among [args...] to the functions as data'
+      format_data_call() { converge s d r stub_check stub_apply stub_verify --format x }
+      When call format_data_call
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: created — verified'
+      The line 2 of contents of file "$CALLS" should equal 'apply --format|x'
+    End
+
+    It 'names the option form when a call with --format is short'
+      short_format_call() { converge --format stub_format s d r stub_check stub_apply }
+      When call short_format_call
+      The status should be failure
+      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: expected at least 6 arguments, got 5 — $USAGE_OPTION"
     End
 
     It 'names the option form when a call with --passthrough is short'
