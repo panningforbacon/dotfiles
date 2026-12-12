@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Scope** | PRD v1.7 |
+| **Scope** | PRD v1.9 |
 
 ## How to read this plan
 
@@ -150,3 +150,4 @@ Candidate stories:
 | 1.4 | 2026-12-07 | Sprint 5 decision D1: the new-shell check for `node` and `python3` moves to sprint 6; the sprint 5 goal reads "for the run". |
 | 1.5 | 2026-12-08 | Scope is PRD v1.7 (CR-27, CR-28). |
 | 1.6 | 2026-12-09 | Scope is PRD v1.8 (CR-29 to CR-31). |
+| 1.7 | 2026-12-11 | Scope is PRD v1.9 (CR-32). The header still read v1.7 after row 1.6 (sprint 8, issue 92). |
