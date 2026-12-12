@@ -2,10 +2,10 @@
 
 |  |  |
 | --- | --- |
-| **Status** | v1.8 — **Approved**: change requests CR-29 to CR-31 merged, 2026-12-09; Ready for development |
+| **Status** | v1.9 — **Approved**: change request CR-32 merged, 2026-12-11; Ready for development |
 | **Stakeholder / sole user** | Repo owner |
 | **Product owner** | Claude (mock PO exercise) |
-| **Last updated** | 2026-12-09 |
+| **Last updated** | 2026-12-11 |
 
 ---
 
@@ -301,7 +301,7 @@ Every file below ships with its required content only, under a header comment (F
 
 ### 8.4 macOS settings
 
-All values are the stakeholder's. "⚠" marks settings suspected to be ineffective on current macOS or written to an uncommon key. These are *suspicions to verify, not verdicts*. Every row requires effect verification (FR-10.2).
+All values are the stakeholder's. Every row requires effect verification (FR-10.2).
 
 | Area | Intent | Current domain / key | Value | Flag |
 | --- | --- | --- | --- | --- |
@@ -312,16 +312,16 @@ All values are the stakeholder's. "⚠" marks settings suspected to be ineffecti
 | Dock | Hide recent apps | `com.apple.dock` `show-recents` | false |  |
 | Dock | Scale minimize effect | `com.apple.dock` `mineffect` | scale |  |
 | Spaces | Don't reorder Spaces by use | `com.apple.dock` `mru-spaces` | false | Declared twice in the source; keep once |
-| Finder | Show all file extensions | `com.apple.finder` `AppleShowAllExtensions` | true | ⚠ commonly `NSGlobalDomain` |
+| Finder | Show all file extensions | `NSGlobalDomain` `AppleShowAllExtensions` | true |  |
 | Finder | Show path bar | `com.apple.finder` `ShowPathbar` | true |  |
 | Finder | Show status bar | `com.apple.finder` `ShowStatusBar` | true |  |
-| Finder | Full path in window title | `com.apple.finder` `UseFullPathInTitle` | true | ⚠ commonly `_FXShowPosixPathInTitle` |
+| Finder | Full path in window title | `com.apple.finder` `_FXShowPosixPathInTitle` | true |  |
 | Finder | Search current folder by default | `com.apple.finder` `FXDefaultSearchScope` | SCcf |  |
 | Finder | No extension-change warning | `com.apple.finder` `FXEnableExtensionChangeWarning` | false |  |
 | Finder | No .DS_Store on network volumes | `com.apple.desktopservices` `DSDontWriteNetworkStores` | true |  |
 | Finder | No .DS_Store on USB volumes | `com.apple.desktopservices` `DSDontWriteUSBStores` | true |  |
 | Finder | List view default | `com.apple.finder` `FXPreferredViewStyle` | Nlsv |  |
-| Finder | Folders first when sorting | `com.apple.finder` `FXSortFoldersFirst` | true | ⚠ commonly `_FXSortFoldersFirst` |
+| Finder | Folders first when sorting | `com.apple.finder` `_FXSortFoldersFirst` | true |  |
 | Finder | Show hidden files | `com.apple.finder` `AppleShowAllFiles` | true |  |
 | Finder | New window opens home | `com.apple.finder` `NewWindowTarget` | PfHm |  |
 | Menu bar | Clock shows seconds | `com.apple.menuextra.clock` `ShowSeconds` | true |  |
@@ -522,3 +522,4 @@ No open questions remain.
 | 1.6 | 2026-12-06 | Merged change requests CR-24 to CR-26 (`docs/prd-v1.6-change-requests.md`). FR-3.3: the local hostname and the hostname are derived from the computer name (CR-24). FR-3.1 and FR-9.4: `GIT_AUTHOR_EMAIL` must be a GitHub no-reply address and has no default (CR-25, CR-26). |
 | 1.7 | 2026-12-08 | Merged change requests CR-27 and CR-28 (`docs/prd-v1.7-change-requests.md`). FR-13.1, FR-15.3, §8.5: the Brewfile pointer ends a run that exits 0, in normal and check mode (CR-27). FR-15.4: mise's install and upgrade output passes through, and the `runtimes` module reports the mise config as one item (CR-28). |
 | 1.8 | 2026-12-09 | Merged change requests CR-29 to CR-31 (`docs/prd-v1.8-change-requests.md`). §8.1 and FR-3.5: the GitHub CLI joins the run, and its login token is the second secret in the Keychain (CR-29). FR-15.4: the passphrase prompts of `ssh-keygen` and `ssh-add`, and the output of `gh auth login` and `gh auth refresh`, pass through (CR-30). §8.3: `.zprofile` loads the Keychain's SSH keys into the agent at login (CR-31). |
+| 1.9 | 2026-12-11 | Merged change request CR-32 (`docs/prd-v1.9-change-requests.md`). §8.4: the three ⚠ Finder rows take the keys their flags named, and the ⚠ definition is removed (spike S-7). |
