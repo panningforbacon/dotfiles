@@ -47,12 +47,12 @@ converge [--passthrough | --format <fn>] <subject> <desired> <remedy> <check_fn>
 ### 2. The compact line
 
 ```
-<label> <dots>  <current> → <desired><spaces>  <result>
+<label> <dots>  <current> → <desired><spaces><result>
 ```
 
 - **Label:** the intent text of the header in `macos/defaults.conf` (ADR-0006, DEC-22), without the `[logout]` flag.
 - **Label column.** Within one area, the width is the longest label plus 4. Each label is followed by one space and enough dots to reach that width, so the shortest run of dots is 3. Widths count characters, not bytes.
-- **Value column.** The text `<current> → <desired>` is padded with spaces to the longest such text in the area plus 4. The result follows two spaces later.
+- **Value column.** The text `<current> → <desired>` is padded with spaces to the longest such text in the area plus 4, and the result follows it, as in §8.5's excerpt. A pair that grew since the pre-read keeps two spaces before the result.
 - **Widths come from a read-only pre-read** (issue 92, decision 2). Before an area's first line, the module reads every key of the area once, with `defaults read` and `defaults read-type`, and computes both widths. The check of each intent then reads again, live. A value that changes between the two reads can shift that one line by a few columns. Nothing else depends on the pre-read.
 - **An intent with several keys** shows one key's values: the first key, in file order, whose value or type differs from the declaration. If none differs, the first key. The pre-read uses the same rule.
 - **Results** (§8.5):
@@ -97,7 +97,7 @@ Facts below were captured on macOS 27.2.1 (26B131) by spike S-7.
 
 One `[defaults]` block wraps the areas (issue 92, decision 4):
 
-1. `log_start defaults`, then the screenshot folder item (FR-10.4).
+1. `log_start defaults`, then the manifest check, then the screenshot folder item (FR-10.4). A mistake in the manifest ends the stage at the check, before any write (issue 94, decision 3).
 2. Each area, in the order its first header appears in `macos/defaults.conf`: `log_start defaults.<area>`, one line per intent, `log_finish`.
 3. `LOG_MODULE=defaults`, set directly as the summary does (architecture §7). Calling `log_start defaults` again would zero the counters of step 1.
 4. The restart items, then `log_finish` for `[defaults]`, whose counts cover only the screenshot folder and the restarts.
@@ -146,7 +146,7 @@ Apple's tools run by full path, so no other `defaults`, `killall` or `pgrep` on 
 
 ## Consequences
 
-- `lib/converge.zsh` gains one option, and its existing outcomes and tests stay unchanged (issue 6).
+- `lib/converge.zsh` gains one option, and its existing outcomes stay unchanged. Its misuse messages name both options, so the expected usage text in its tests changes (issue 94, decision 2).
 - The pre-read adds one `defaults read` and one `defaults read-type` per key per run.
 - The restart map follows the domain, not the area. A setting that Finder shows but that lives in another domain, such as the `NSGlobalDomain` key CR-32 gives *Show all file extensions*, does not restart Finder. If M4 shows that such a row needs a restart, that row's domain needs a map line.
 - A read-back that matches proves the write, not the effect. Only the M4 observation shows effect (sprint 8, D1 revised).
@@ -157,3 +157,4 @@ Apple's tools run by full path, so no other `defaults`, `killall` or `pgrep` on 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-11 | Accepted (sprint 8, issue 92; D2, D3, D4; issue 92 decisions 2 to 5; spike S-7). |
+| 1.1 | 2026-12-12 | §2: the value column matches §8.5's excerpt. §5: the manifest is checked before the folder. Consequences: converge's usage text names both options (issue 94). |
