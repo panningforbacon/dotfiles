@@ -109,12 +109,13 @@ A module name longer than 16 characters shifts its lines right by the difference
 - **The map** is fixed in the module: `com.apple.dock` restarts `Dock`, `com.apple.finder` restarts `Finder`. A domain absent from the map restarts nothing. A new setting in a mapped domain needs no logic change (NFR-4). A new domain that needs a restart costs one map line.
 - **When.** After every area has converged. A process restarts once per run, and only when at least one intent with a key in its domain printed `CHANGED`. Order: Dock, then Finder.
 - **The item.** Each restart is one converge item under `[defaults]`, with subject `Dock` or `Finder` and desired state `running`:
-  - before the item, the module reads the process's current ID with `pgrep -x <process>` and passes it in `[args...]`;
+  - before the item, the module reads the process's current ID with `pgrep -x -U <user ID> <process>` and passes it in `[args...]`. Only the user's own process counts: `killall` without root leaves other users' processes running, and their IDs would hide whether this user's process came back (issue 95, decision 2);
   - check prints `restart pending` and returns 1, because the module only creates the item when a restart is due;
   - apply runs `killall <process>` and prints `restarted`;
-  - verify polls `pgrep -x <process>` every 0.5 seconds for up to 10 seconds, until it finds an ID other than the old one, and prints `running`. launchd starts both processes again by itself.
+  - verify polls the same `pgrep` every 0.5 seconds for up to 10 seconds, until it finds an ID other than the old one, and prints `running`, or `no new process` when the wait ends. launchd starts both processes again by itself.
+- **Changed intents.** `converge` returns 0 for `OK`, `DIFF` and `CHANGED` alike, so an intent counts as changed when its area's `changed` counter in `LOG_COUNTS` rises during its item (issue 95, decision 1).
 - **Line:** `Dock: restarted — verified`, in `converge`'s standard phrasing, without `--format`.
-- **Failure.** A failed `killall`, or no new process within the wait, is one `FAIL`. The remedy is `log out and back in, then re-run`.
+- **Failure.** A failed `killall`, or no new process within the wait, is one `FAIL`, such as `Dock: expected running, found no new process — log out and back in, then re-run` (issue 95, decision 3).
 - **Never in check mode.**
 
 ### 7. Test overrides
@@ -158,3 +159,4 @@ Apple's tools run by full path, so no other `defaults`, `killall` or `pgrep` on 
 | --- | --- | --- |
 | 1.0 | 2026-12-11 | Accepted (sprint 8, issue 92; D2, D3, D4; issue 92 decisions 2 to 5; spike S-7). |
 | 1.1 | 2026-12-12 | §2: the value column matches §8.5's excerpt. §5: the manifest is checked before the folder. Consequences: converge's usage text names both options (issue 94). |
+| 1.2 | 2026-12-12 | §6: `pgrep` limited to the user's processes, the timeout phrase, and how the module tells a changed intent (issue 95, decisions 1 to 3). |

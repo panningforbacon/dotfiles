@@ -1,13 +1,15 @@
-# Fixture tests for modules/defaults.zsh (FR-10.1, FR-10.2, FR-10.4, FR-14,
-# FR-15.1, FR-16.1, CR-18, ADR-0006, ADR-0013; issue 94 decisions 1 to 3).
+# Fixture tests for modules/defaults.zsh (FR-10.1, FR-10.2, FR-10.3,
+# FR-10.4, FR-14, FR-15.1, FR-16.1, CR-18, ADR-0006, ADR-0013; issue 94
+# decisions 1 to 3; issue 95 decisions 1 to 3).
 # The manifest parser reads the small manifests in
 # tests/fixtures/defaults-conf/.
 # The real lib/log.zsh and lib/converge.zsh are loaded and the stage runs
 # against a temporary HOME and a temporary checkout, so real folders are
-# created and read back without touching the machine. The clock and defaults
-# are stand-ins. The defaults stand-in keeps each key in two files, its type
-# and its value. The read parsers are also tested against spike S-7's
-# captures from macOS 27, listed in tests/fixtures/README.md.
+# created and read back without touching the machine. The clock, defaults,
+# killall and pgrep are stand-ins, in every example, so no test ever stops
+# the real Dock or Finder. The defaults stand-in keeps each key in two
+# files, its type and its value. The read parsers are also tested against
+# spike S-7's captures from macOS 27, listed in tests/fixtures/README.md.
 
 Describe 'modules/defaults.zsh'
   Include "$SHELLSPEC_PROJECT_ROOT/lib/log.zsh"
@@ -71,6 +73,42 @@ esac' > $WORK/defaults
     chmod +x $WORK/defaults
   }
 
+  # The stand-ins for killall and pgrep. They share pids/<process>, the ID
+  # of this user's process: pgrep prints it, or exits 1 when the file is
+  # missing. killall gives the process a new ID, 1000 higher, as launchd
+  # does when it starts the process again. Both record every call, in
+  # killall-calls and pgrep-calls. Control files change killall's answer:
+  # killall-fails-<process> makes it fail with the message macOS prints;
+  # old-stays leaves the old ID in place; none-returns removes the ID, so
+  # no process comes back. They use builtins only, apart from rm.
+  write_restart_stubs() {
+    print -r -- '#!/bin/zsh -f
+dir=${0:A:h}
+print -r -- "$*" >> $dir/killall-calls
+if [[ -e $dir/killall-fails-$1 ]]; then
+  print -u2 -r -- "No matching processes belonging to you were found"
+  exit 1
+fi
+[[ -e $dir/old-stays ]] && exit 0
+if [[ -e $dir/none-returns ]]; then
+  rm -f $dir/pids/$1
+  exit 0
+fi
+print -r -- $(( $(<$dir/pids/$1) + 1000 )) > $dir/pids/$1' > $WORK/killall
+    print -r -- '#!/bin/zsh -f
+dir=${0:A:h}
+print -r -- "$*" >> $dir/pgrep-calls
+[[ -e $dir/pids/${@[-1]} ]] || exit 1
+print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
+    chmod +x $WORK/killall $WORK/pgrep
+    mkdir -p $WORK/pids
+    print -r -- 411 > $WORK/pids/Dock
+    print -r -- 412 > $WORK/pids/Finder
+  }
+
+  # killalls: the processes killall was asked to stop, one per line.
+  killalls() { [[ -e $WORK/killall-calls ]] && print -r -- "$(<$WORK/killall-calls)" }
+
   # holds <domain> <key> <type word> <value>: what the Mac holds before the run.
   holds() {
     mkdir -p $WORK/state/$1
@@ -106,6 +144,10 @@ esac' > $WORK/defaults
     use notes-only.conf
     DOTFILES_DIR=$WORK/checkout
     DOTFILES_DEFAULTS=$WORK/defaults
+    write_restart_stubs
+    DOTFILES_KILLALL=$WORK/killall
+    DOTFILES_PGREP=$WORK/pgrep
+    DOTFILES_RESTART_WAIT=10
   }
   BeforeEach 'setup'
 
@@ -231,7 +273,7 @@ esac' > $WORK/defaults
   Describe 'the settings intents (ADR-0013)'
     BeforeEach 'use engine.conf'
 
-    It 'a first run: one block per area in file order, one compact line per intent, then the stage finish'
+    It 'a first run: one block per area in file order, one compact line per intent, then the restarts and the stage finish'
       When call mod_defaults_run
       The status should equal 0
       The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start'
@@ -247,8 +289,10 @@ esac' > $WORK/defaults
       The line 11 of stdout should equal '10:41:02  ▶        [defaults.trackpad]  start'
       The line 12 of stdout should equal '10:41:02  CHANGED  [defaults.trackpad]  tap to click ...  (unset) → true    verified'
       The line 13 of stdout should equal '10:41:02  ■        [defaults.trackpad]  finish — 1 changed · 0 ok · 0 failed'
-      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
-      The lines of stdout should equal 14
+      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]        Dock: restarted — verified'
+      The line 15 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
+      The line 16 of stdout should equal '10:41:02  ■        [defaults]        finish — 3 changed · 0 ok · 0 failed'
+      The lines of stdout should equal 16
       The stderr should equal ''
     End
 
@@ -379,6 +423,127 @@ integer 1"
 10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 1 failed'
       The stderr should equal '10:41:02  FAIL     [defaults]        macos/defaults.conf: missing — restore it with git checkout -- macos/defaults.conf, then re-run'
       The value "$(kind_of_shots)" should equal missing
+    End
+  End
+
+  RESTART_REMEDY='log out and back in, then re-run'
+
+  Describe 'restarting the Dock and Finder (FR-10.3, ADR-0013; issue 95 decisions 1 to 3)'
+    It 'Dock and Finder settings changed: each restarts once, the Dock first, after every area'
+      use engine.conf
+      When call mod_defaults_run
+      The status should equal 0
+      The line 13 of stdout should equal '10:41:02  ■        [defaults.trackpad]  finish — 1 changed · 0 ok · 0 failed'
+      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]        Dock: restarted — verified'
+      The line 15 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
+      The value "$(killalls)" should equal $'Dock\nFinder'
+      The value "$(<$WORK/pids/Dock)" should equal 1411
+    End
+
+    It 'a Spaces setting lives in the Dock'"'"'s domain: the Dock restarts, Finder does not'
+      use restarts.conf
+      holds com.apple.finder ShowPathbar boolean 1
+      holds com.apple.desktopservices DSDontWriteUSBStores boolean 1
+      When call mod_defaults_run
+      The status should equal 0
+      The stdout should include '[defaults.spaces]  don'"'"'t reorder spaces by use'
+      The line 10 of stdout should equal '10:41:02  CHANGED  [defaults]        Dock: restarted — verified'
+      The line 11 of stdout should equal '10:41:02  ■        [defaults]        finish — 2 changed · 0 ok · 0 failed'
+      The lines of stdout should equal 11
+      The value "$(killalls)" should equal Dock
+    End
+
+    It 'a Finder setting changed alone: Finder restarts, the Dock does not'
+      use restarts.conf
+      holds com.apple.dock mru-spaces boolean 0
+      holds com.apple.desktopservices DSDontWriteUSBStores boolean 1
+      When call mod_defaults_run
+      The status should equal 0
+      The line 10 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
+      The value "$(killalls)" should equal Finder
+    End
+
+    It 'a com.apple.desktopservices change restarts nothing, though its area is finder'
+      use restarts.conf
+      holds com.apple.dock mru-spaces boolean 0
+      holds com.apple.finder ShowPathbar boolean 1
+      When call mod_defaults_run
+      The status should equal 0
+      The stdout should include 'no .DS_Store on USB volumes ...  (unset) → true'
+      The stdout should not include 'restarted'
+      The line 10 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
+      The path "$WORK/killall-calls" should not be exist
+      The path "$WORK/pgrep-calls" should not be exist
+    End
+
+    It 'nothing changed: no restart and no line'
+      use engine.conf
+      run_twice() { mod_defaults_run > /dev/null; rm $WORK/killall-calls $WORK/pgrep-calls; mod_defaults_run }
+      When call run_twice
+      The status should equal 0
+      The stdout should not include 'restarted'
+      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 1 ok · 0 failed'
+      The path "$WORK/killall-calls" should not be exist
+      The path "$WORK/pgrep-calls" should not be exist
+    End
+
+    It 'a Dock intent that failed is not a change: no restart'
+      use engine.conf
+      : > $WORK/write-noop
+      When call mod_defaults_run
+      The status should equal 1
+      The lines of stderr should equal 5
+      The stdout should not include 'restarted'
+      The path "$WORK/killall-calls" should not be exist
+    End
+
+    It 'check mode: nothing restarts and no restart line is printed (FR-16.1)'
+      use engine.conf
+      CHECK_MODE=1
+      When call mod_defaults_run
+      The status should equal 0
+      The stdout should not include 'Dock:'
+      The stdout should not include 'Finder:'
+      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 0 failed'
+      The path "$WORK/killall-calls" should not be exist
+      The path "$WORK/pgrep-calls" should not be exist
+    End
+
+    It 'pgrep looks only at this user'"'"'s process with that exact name (decision 2)'
+      use engine.conf
+      When call mod_defaults_run
+      The stdout should include 'Dock: restarted — verified'
+      The line 1 of contents of file "$WORK/pgrep-calls" should equal "-x -U $UID Dock"
+    End
+
+    It 'a failed killall: one FAIL with its message and the remedy; Finder still restarts; returns 1'
+      use engine.conf
+      : > $WORK/killall-fails-Dock
+      When call mod_defaults_run
+      The status should equal 1
+      The stderr should equal "10:41:02  FAIL     [defaults]        Dock: No matching processes belonging to you were found — $RESTART_REMEDY"
+      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
+      The line 15 of stdout should equal '10:41:02  ■        [defaults]        finish — 2 changed · 0 ok · 1 failed'
+    End
+
+    Describe 'no new process within the wait: one FAIL with the remedy (decision 3)'
+      Parameters
+        old-stays     'the old process keeps running'
+        none-returns  'no process comes back'
+      End
+
+      It "$2"
+        use engine.conf
+        DOTFILES_RESTART_WAIT=1
+        : > $WORK/$1
+        When call mod_defaults_run
+        The status should equal 1
+        The line 1 of stderr should equal "10:41:02  FAIL     [defaults]        Dock: expected running, found no new process — $RESTART_REMEDY"
+        The lines of stderr should equal 2
+        The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 2 failed'
+        # One read before the restart, then one every half second for 1 s.
+        The value "$(grep -c -x -- "-x -U $UID Dock" $WORK/pgrep-calls)" should equal 3
+      End
     End
   End
 
@@ -643,6 +808,12 @@ integer 1"
       default_defaults() { /bin/zsh -f -c "unset DOTFILES_DEFAULTS; source ${(q)SHELLSPEC_PROJECT_ROOT}/modules/defaults.zsh; print -r -- \$DOTFILES_DEFAULTS" }
       When call default_defaults
       The stdout should equal '/usr/bin/defaults'
+    End
+
+    It 'restarts with the real killall and pgrep, and waits 10 seconds, by default'
+      default_tools() { /bin/zsh -f -c "unset DOTFILES_KILLALL DOTFILES_PGREP DOTFILES_RESTART_WAIT; source ${(q)SHELLSPEC_PROJECT_ROOT}/modules/defaults.zsh; print -r -- \$DOTFILES_KILLALL \$DOTFILES_PGREP \$DOTFILES_RESTART_WAIT" }
+      When call default_tools
+      The stdout should equal '/usr/bin/killall /usr/bin/pgrep 10'
     End
 
     It 'never passes a manifest line to eval (DEC-25)'

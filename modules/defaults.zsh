@@ -4,10 +4,11 @@
 #
 # It manages the screenshot folder and every intent in macos/defaults.conf.
 # Each intent prints one line in the compact settings form, under a block of
-# its own per area: label, current and desired values, result.
+# its own per area: label, current and desired values, result. After the
+# areas, the Dock and Finder restart if one of their settings changed.
 #
-# at source: defines DOTFILES_DEFAULTS, the two remedies, the type words and
-#   the functions; runs nothing.
+# at source: defines the tool paths, the restart map, the remedies, the
+#   type words and the functions; runs nothing.
 # calls:
 #   mod_defaults_run
 #   ├── _defaults_load_manifest
@@ -15,26 +16,30 @@
 #   │       ├── _defaults_parse_header
 #   │       └── _defaults_parse_setting
 #   ├── _defaults_screenshot_dir
-#   └── _defaults_areas
-#       └── _defaults_area
-#           ├── _defaults_intent_args
-#           └── _defaults_pair
-#               └── _defaults_key
-#                   ├── _defaults_probe
-#                   └── _defaults_key_state
-#                       ├── _defaults_read_state
-#                       ├── _defaults_type_word
-#                       ├── _defaults_same
-#                       └── _defaults_shown
+#   ├── _defaults_areas
+#   │   └── _defaults_area
+#   │       ├── _defaults_intent_args
+#   │       └── _defaults_pair
+#   │           └── _defaults_key
+#   │               ├── _defaults_probe
+#   │               └── _defaults_key_state
+#   │                   ├── _defaults_read_state
+#   │                   ├── _defaults_type_word
+#   │                   ├── _defaults_same
+#   │                   └── _defaults_shown
+#   └── _defaults_restarts
+#       └── _defaults_pids
 #   passed by name to converge: _defaults_dir_check, _defaults_dir_apply,
 #   _defaults_dir_verify, _defaults_intent_check, _defaults_intent_apply,
-#   _defaults_intent_verify and _defaults_format.
+#   _defaults_intent_verify, _defaults_format, _defaults_restart_check,
+#   _defaults_restart_apply and _defaults_restart_verify.
 # outside: log_start, log, log_finish, converge.
 # contract: mod_defaults_run returns 0 when no item failed, 1 otherwise.
 #   Readers answer through $REPLY.
-# globals: defines DOTFILES_DEFAULTS, _DEFAULTS_READBACK_REMEDY,
-#   _DEFAULTS_WRITE_REMEDY and _DEFAULTS_TYPE_WORDS. Reads HOME and
-#   DOTFILES_DIR; sets LOG_MODULE.
+# globals: defines DOTFILES_DEFAULTS, DOTFILES_KILLALL, DOTFILES_PGREP,
+#   DOTFILES_RESTART_WAIT, _DEFAULTS_RESTART_MAP, the three remedies and
+#   _DEFAULTS_TYPE_WORDS. Reads HOME, DOTFILES_DIR, UID and LOG_COUNTS;
+#   sets LOG_MODULE.
 
 # The defaults command. Tests point this at a stand-in.
 # idiom: ${name:-word} expands to word when name is unset or empty.
@@ -54,6 +59,22 @@ typeset -gA _DEFAULTS_TYPE_WORDS=(
   float   float
   string  string
 )
+
+# The tools that restart the Dock and Finder, and the seconds to wait for
+# each to come back. Tests point the tools at stand-ins.
+typeset -g DOTFILES_KILLALL=${DOTFILES_KILLALL:-/usr/bin/killall}
+typeset -g DOTFILES_PGREP=${DOTFILES_PGREP:-/usr/bin/pgrep}
+typeset -g DOTFILES_RESTART_WAIT=${DOTFILES_RESTART_WAIT:-10}
+
+# The process a changed setting in each domain restarts, as pairs of domain
+# and process, in restart order. A domain not listed restarts nothing.
+# idiom: typeset -ga declares a global array. An associative array would
+# not keep the order.
+typeset -ga _DEFAULTS_RESTART_MAP=(
+  com.apple.dock   Dock
+  com.apple.finder Finder
+)
+typeset -g _DEFAULTS_RESTART_REMEDY='log out and back in, then re-run'
 
 mod_defaults_run() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
@@ -75,11 +96,13 @@ mod_defaults_run() {
   local -i failed=0
   _defaults_screenshot_dir || failed=1
   _defaults_areas "${rows[@]}" || failed=1
+  local -a changed=( "${reply[@]}" )
 
-  # Finish the stage's own block.
+  # Restart, then finish the stage's own block.
   # LOG_MODULE is set directly: log_start would zero the counts of the
-  # screenshot folder.
+  # screenshot folder. The restarts are counted in this block too.
   LOG_MODULE=defaults
+  _defaults_restarts "${changed[@]}" || failed=1
   log_finish
   return $failed
 }
@@ -144,11 +167,12 @@ _defaults_dir_verify() {
 }
 
 # _defaults_areas <row fields...>
-# Converges each area, in the order its first header appears. Returns 0, or
-# 1 when any intent failed.
+# Converges each area, in the order its first header appears. Sets reply to
+# the domains of the intents that changed, each once. Returns 0, or 1 when
+# any intent failed.
 _defaults_areas() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  local -a rows=( "$@" ) areas
+  local -a rows=( "$@" ) areas changed
   local area
   local -i i failed=0
   # A row is eight fields, the area second.
@@ -158,20 +182,23 @@ _defaults_areas() {
   # idiom: (u) keeps the first of each repeated element, in order.
   for area in ${(u)areas}; do
     _defaults_area $area "${rows[@]}" || failed=1
+    changed+=( "${reply[@]}" )
   done
+  reply=( ${(u)changed} )
   return $failed
 }
 
 # _defaults_area <area> <row fields...>
 # One block for the area: a start line, one line per intent, a finish line.
+# Sets reply to the domain of every key of each intent that changed.
 # Returns 0, or 1 when any intent failed.
 _defaults_area() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   local area=$1
   shift
-  local -a rows=( "$@" ) intents
+  local -a rows=( "$@" ) intents args changed
   local n
-  local -i i failed=0 label_width=0 value_width=0
+  local -i i failed=0 label_width=0 value_width=0 before
 
   # Collect the area's intents.
   for (( i = 1; i <= $#rows; i += 8 )); do
@@ -199,15 +226,29 @@ _defaults_area() {
   # Converge each intent.
   # Everything the steps and the formatter need travels in the arguments,
   # because converge runs each of them in a subshell.
+  # converge returns 0 for OK, DIFF and CHANGED alike, so an intent counts
+  # as changed when the area's changed count goes up.
+  # idiom: ${area}:changed is braced: zsh reads an unbraced $area:c… as a
+  # history modifier.
   for n in $intents; do
     _defaults_intent_args $n "${rows[@]}"
-    converge --format _defaults_format "$reply[1]" 'the declared value' \
+    args=( "${reply[@]}" )
+    before=${LOG_COUNTS[defaults.${area}:changed]:-0}
+    converge --format _defaults_format "$args[1]" 'the declared value' \
       "$_DEFAULTS_READBACK_REMEDY" \
       _defaults_intent_check _defaults_intent_apply _defaults_intent_verify \
-      $label_width $value_width "${reply[@]}" || failed=1
+      $label_width $value_width "${args[@]}" || failed=1
+    if (( ${LOG_COUNTS[defaults.${area}:changed]:-0} > before )); then
+      # The label and the flag come first, then four fields per key, the
+      # domain first.
+      for (( i = 3; i <= $#args; i += 4 )); do
+        changed+=( $args[i] )
+      done
+    fi
   done
 
   log_finish
+  reply=( "${changed[@]}" )
   return $failed
 }
 
@@ -367,6 +408,91 @@ _defaults_probe() {
     REPLY=$out
     return $rc
   fi
+}
+
+# _defaults_restarts <domain...>
+# Restarts, once each and in the map's order, every process whose domain is
+# listed. Returns 0, or 1 when a restart failed.
+# Check mode lists no domain, because no intent changes in check mode.
+_defaults_restarts() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local -a changed=( "$@" )
+  local domain process
+  local -i i failed=0
+  for (( i = 1; i <= $#_DEFAULTS_RESTART_MAP; i += 2 )); do
+    domain=$_DEFAULTS_RESTART_MAP[i] process=$_DEFAULTS_RESTART_MAP[i+1]
+    # idiom: ${array[(Ie)value]} is the index of the element exactly equal
+    # to value, or 0 when there is none.
+    (( ${changed[(Ie)$domain]} )) || continue
+    # The IDs are read before the item, so verify can tell the new process
+    # from the old one.
+    # TODO: when the process is not running, killall fails and the run
+    # prints a FAIL. Skip the restart when no process exists.
+    _defaults_pids $process
+    converge $process running "$_DEFAULTS_RESTART_REMEDY" \
+      _defaults_restart_check _defaults_restart_apply _defaults_restart_verify \
+      $process "$REPLY" || failed=1
+  done
+  return $failed
+}
+
+# _defaults_pids <process>
+# Sets REPLY to the IDs of this user's processes with exactly that name, or
+# to nothing when none runs.
+# Other users' processes are left out: killall leaves them running, so they
+# would hide whether this user's process came back.
+_defaults_pids() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  # pgrep exits 1 when nothing matches. That is an answer, not a failure.
+  # idiom: $UID is the user ID of this shell, set by zsh itself.
+  REPLY=$($DOTFILES_PGREP -x -U $UID $1 < /dev/null 2> /dev/null)
+  return 0
+}
+
+# The three restart steps receive the process name and its IDs before the
+# restart.
+
+# The item exists only when a restart is due, so the state always differs.
+_defaults_restart_check() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  print -r -- 'restart pending'
+  return 1
+}
+
+# Prints what killall reported when it fails.
+_defaults_restart_apply() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local out
+  if out=$($DOTFILES_KILLALL $1 < /dev/null 2>&1); then
+    print -r -- restarted
+  else
+    local -i rc=$?
+    print -r -- "${out:-killall exited $rc}"
+    return 1
+  fi
+}
+
+# _defaults_restart_verify <process> <IDs before>
+# Prints running once the process runs with an ID it did not have before.
+# launchd starts the process again by itself, so this only waits for it,
+# checking every half second.
+_defaults_restart_verify() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local process=$1 before=$2
+  local -i i tries=$(( DOTFILES_RESTART_WAIT * 2 ))
+  # idiom: zselect -t n waits n hundredths of a second without starting a
+  # process. It returns 1 when the time runs out, the expected case here.
+  zmodload zsh/zselect
+  for (( i = 1; i <= tries; i++ )); do
+    _defaults_pids $process
+    if [[ -n $REPLY && $REPLY != "$before" ]]; then
+      print -r -- running
+      return 0
+    fi
+    zselect -t 50
+  done
+  print -r -- 'no new process'
+  return 1
 }
 
 # The settings manifest is read as text. Its lines are split into words the

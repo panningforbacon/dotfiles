@@ -10,3 +10,7 @@ from ADR-0006, copied unchanged.
 `engine.conf` feeds the settings engine's tests (ADR-0013): three areas, the
 dock's intents split around another area, a `[logout]` intent, an intent
 with two keys, and every type.
+
+`restarts.conf` feeds the restart tests (ADR-0013 §6): one intent in
+`com.apple.dock`, one in `com.apple.finder`, and one in
+`com.apple.desktopservices`, which restarts nothing.
