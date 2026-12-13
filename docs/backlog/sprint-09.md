@@ -30,7 +30,7 @@ All five decided 2026-12-12, as recommended.
 
 ## Issues
 
-### Issue 1: Spike S-9 — where the remaining keys live on macOS 27
+### Issue 108: Spike S-9 — where the remaining keys live on macOS 27
 - **Labels:** type/spike, epic/settings
 - **Milestone:** Sprint 9 — Remaining settings
 
@@ -55,7 +55,7 @@ All five decided 2026-12-12, as recommended.
 - [ ] Every proposed CR names its section, proposed text and reason, ready for issue 2.
 - [ ] No setting on the Mac was changed by the spike's script.
 
-### Issue 2: ADR-0014 — column width, logout notices, home paths and the M4 procedure
+### Issue 109: ADR-0014 — column width, logout notices, home paths and the M4 procedure
 - **Labels:** type/chore, epic/settings
 - **Milestone:** Sprint 9 — Remaining settings
 
@@ -83,7 +83,7 @@ All five decided 2026-12-12, as recommended.
 - [ ] Every approved CR, if any, is merged and marked merged.
 - [ ] `scripts/check` passes.
 
-### Issue 3: Module column fits every area name
+### Issue 110: Module column fits every area name
 - **Labels:** type/chore, epic/engine
 - **Milestone:** Sprint 9 — Remaining settings
 
@@ -100,7 +100,7 @@ All five decided 2026-12-12, as recommended.
 - [ ] A live `bin/provision --check` shows every module column aligned, `[defaults.finder]` included.
 - [ ] `scripts/check` passes.
 
-### Issue 4: Logout notices in the summary
+### Issue 111: Logout notices in the summary
 - **Labels:** type/story, epic/settings
 - **Milestone:** Sprint 9 — Remaining settings
 
@@ -116,7 +116,7 @@ All five decided 2026-12-12, as recommended.
 - [ ] No `[logout]` intent changed: the summary is unchanged from today.
 - [ ] Fixture tests cover each rule: the module's array with `engine.conf`'s `[logout]` intent, and the summary in `tests/provision_spec.zsh` with a stubbed array.
 
-### Issue 5: Keyboard and menu bar in the manifest, with M4 evidence
+### Issue 112: Keyboard and menu bar in the manifest, with M4 evidence
 - **Labels:** type/story, epic/settings
 - **Milestone:** Sprint 9 — Remaining settings
 
@@ -130,7 +130,7 @@ All five decided 2026-12-12, as recommended.
 - [ ] Live on the Mac: the first run prints `CHANGED` or `OK` for each intent; the second run prints `OK` for each and restarts nothing (M3).
 - [ ] Each of the 10 rows in `docs/m4-evidence.md` is verified, or unverified with the reason, or dropped with the PO's approval recorded; a row that needed a logout says so, and its header carries `[logout]` (D4).
 
-### Issue 6: Trackpad in the manifest, with M4 evidence
+### Issue 113: Trackpad in the manifest, with M4 evidence
 - **Labels:** type/story, epic/settings
 - **Milestone:** Sprint 9 — Remaining settings
 
@@ -144,7 +144,7 @@ All five decided 2026-12-12, as recommended.
 - [ ] Live on the Mac: the first run prints `CHANGED` or `OK` for each intent, and the summary names three-finger drag if it changed (issue 4); the second run prints `OK` for each and no notice (M3).
 - [ ] Each of the 3 rows in `docs/m4-evidence.md` is verified, unverified with the reason, or dropped with the PO's approval recorded, observed after a logout where D4 applies.
 
-### Issue 7: Screenshots and Mission Control in the manifest, with M4 evidence
+### Issue 114: Screenshots and Mission Control in the manifest, with M4 evidence
 - **Labels:** type/story, epic/settings
 - **Milestone:** Sprint 9 — Remaining settings
 
@@ -159,7 +159,7 @@ All five decided 2026-12-12, as recommended.
 - [ ] Live on the Mac: the first run prints `CHANGED` or `OK` for each intent and restarts the Dock if a Mission Control intent changed; the second run prints `OK` for each and restarts nothing (M3).
 - [ ] Each of the 5 rows in `docs/m4-evidence.md` is verified, unverified with the reason, or dropped with the PO's approval recorded.
 
-### Issue 8: TextEdit and Activity Monitor in the manifest, with M4 evidence
+### Issue 115: TextEdit and Activity Monitor in the manifest, with M4 evidence
 - **Labels:** type/story, epic/settings
 - **Milestone:** Sprint 9 — Remaining settings
 
