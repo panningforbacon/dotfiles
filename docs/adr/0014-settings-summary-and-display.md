@@ -59,7 +59,7 @@
 - **ADR-0013 §8 is withdrawn.** No file records the effect of each setting (CR-34).
 - **What accepts a setting.** Its line in the run, `CHANGED` with `verified` or `OK`, on the verified-tier version (CR-33). The stakeholder judges each setting's effect in daily use and fixes or removes a setting without effect (FR-10.2).
 - **ADR-0013's consequence** "Only the M4 observation shows effect" becomes: a read-back that matches proves the write, not the effect, and the stakeholder sees the effect in use.
-- **The read-back remedy.** ADR-0013 §2's remedy for a failed read-back names `docs/m4-evidence.md`. Issue 116 gives it new text and deletes the file. Until then, the code and the file stay as they are.
+- **The read-back remedy.** ADR-0013 §2's remedy for a failed read-back named `docs/m4-evidence.md`. It reads `macOS kept another value: check the key and type in macos/defaults.conf, then re-run` (issue 116, decision 2).
 
 ## Rejected alternatives
 
@@ -77,10 +77,11 @@
 - A `[logout]` intent that changed prints `verified · needs logout` on its own line and a notice in the summary. The two come from the same flag, so they cannot disagree.
 - A setting with no visible effect is checked again after a logout before its line counts as wrong. If the effect then appears, its header gets `[logout]`, a one-line edit (NFR-4; sprint 9, D4 revised). The rule is a header note in `macos/defaults.conf`.
 - A setting whose key macOS ignores still converges and prints `CHANGED` or `OK`. Only use shows it (CR-35).
-- `docs/m4-evidence.md` stays in the repo until issue 116 removes it, and nothing requires it to be filled.
+- `docs/m4-evidence.md` is deleted (#117).
 
 ## Changelog
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-13 | Accepted (sprint 9, issue 109; D1, D3, D5; D2 and D4 revised; CR-33 to CR-35). |
+| 1.1 | 2026-12-13 | §5: records the read-back remedy this ADR left to issue 116 (decision 2). Consequences: corrects an error: #117 already deleted `docs/m4-evidence.md`, which the text said stayed until issue 116. |

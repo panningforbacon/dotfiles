@@ -4,7 +4,9 @@
 #
 # It manages the screenshot folder and every intent in macos/defaults.conf.
 # Each intent prints one line in the compact settings form, under a block of
-# its own per area: label, current and desired values, result. After the
+# its own per area: label, current and desired values, result. An intent
+# with a key that macOS stores with another type than the line declares
+# gets a WARN line instead, and none of its keys is written. After the
 # areas, the Dock and Finder restart if one of their settings changed.
 #
 # at source: defines the tool paths, the restart map, the remedies, the
@@ -19,14 +21,19 @@
 #   ├── _defaults_areas
 #   │   └── _defaults_area
 #   │       ├── _defaults_intent_args
-#   │       └── _defaults_pair
-#   │           └── _defaults_key
-#   │               ├── _defaults_probe
-#   │               └── _defaults_key_state
-#   │                   ├── _defaults_read_state
-#   │                   ├── _defaults_type_word
-#   │                   ├── _defaults_same
-#   │                   └── _defaults_shown
+#   │       ├── _defaults_pair
+#   │       │   └── _defaults_key
+#   │       │       ├── _defaults_probe
+#   │       │       ├── _defaults_clash_word
+#   │       │       │   ├── _defaults_read_state
+#   │       │       │   └── _defaults_type_word
+#   │       │       └── _defaults_key_state
+#   │       │           ├── _defaults_read_state
+#   │       │           ├── _defaults_type_word
+#   │       │           ├── _defaults_same
+#   │       │           └── _defaults_shown
+#   │       ├── _defaults_type_result
+#   │       └── _defaults_format
 #   └── _defaults_restarts
 #       └── _defaults_pids
 #   passed by name to converge: _defaults_dir_check, _defaults_dir_apply,
@@ -48,7 +55,7 @@
 typeset -g DOTFILES_DEFAULTS=${DOTFILES_DEFAULTS:-/usr/bin/defaults}
 
 # What the user should do after a FAIL on a setting.
-typeset -g _DEFAULTS_READBACK_REMEDY='the key may have no effect on this macOS version: check docs/m4-evidence.md, then fix the key in macos/defaults.conf'
+typeset -g _DEFAULTS_READBACK_REMEDY='macOS kept another value: check the key and type in macos/defaults.conf, then re-run'
 typeset -g _DEFAULTS_WRITE_REMEDY='fix what defaults reported, then re-run'
 
 # The word defaults read-type prints for each type the manifest declares.
@@ -198,7 +205,7 @@ _defaults_area() {
   local area=$1
   shift
   local -a rows=( "$@" ) intents args changed
-  local n
+  local n pair
   local -i i failed=0 label_width=0 value_width=0 before
 
   # Collect the area's intents.
@@ -212,7 +219,8 @@ _defaults_area() {
   # Measure the columns.
   # The lines align only if both widths are known before the first line,
   # so every key of the area is read once here. This reads and never
-  # writes, in check mode too.
+  # writes, in check mode too. An intent with a key of another type shows
+  # that key, so its values are the ones measured.
   # idiom: ${#name} is the length of the value, in characters.
   for n in $intents; do
     _defaults_intent_args $n "${rows[@]}"
@@ -220,6 +228,7 @@ _defaults_area() {
     # idiom: "${(@)reply[3,-1]}" is the elements from the third to the
     # last, each kept whole, empty ones too.
     _defaults_pair "${(@)reply[3,-1]}"
+    (( $#reply )) && REPLY=$reply[1]
     (( ${#REPLY} > value_width )) && value_width=${#REPLY}
   done
   (( label_width += 4, value_width += 4 ))
@@ -234,6 +243,22 @@ _defaults_area() {
   for n in $intents; do
     _defaults_intent_args $n "${rows[@]}"
     args=( "${reply[@]}" )
+
+    # Leave alone an intent with a key of another type.
+    # The keys are read again here, live, in check mode too. A key that
+    # works with its stored type stays as it is, so a wrong type in the
+    # manifest cannot break it. Nothing is written, so the intent is not
+    # counted, restarts nothing and needs no logout.
+    _defaults_pair "${(@)args[3,-1]}"
+    if (( $#reply )); then
+      pair=$reply[1]
+      _defaults_type_result "${(@)reply[2,5]}"
+      # The formatter prints, so its line is captured and passed to log.
+      log WARN '' "$(_defaults_format warn "$pair" "$REPLY" '' \
+        $label_width $value_width "${args[@]}")"
+      continue
+    fi
+
     before=${LOG_COUNTS[defaults.${area}:changed]:-0}
     converge --format _defaults_format "$args[1]" 'the declared value' \
       "$_DEFAULTS_READBACK_REMEDY" \
@@ -328,7 +353,8 @@ _defaults_intent_verify() {
 
 # _defaults_format <outcome> <observed> <result> <found> <label width> <value width> <label> <logout> [keys...]
 # Prints the compact line: the label and its dots, the values padded to the
-# area's value column, then the result.
+# area's value column, then the result. Besides converge's outcomes, it
+# takes warn, whose result is printed as given.
 _defaults_format() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   local outcome=$1 observed=$2 result=$3 found=$4 label=$7 none='' dots pair
@@ -353,7 +379,9 @@ _defaults_format() {
   fi
 
   # Name the result.
+  # A warning arrives with its result already written.
   case $outcome in
+    (warn)          ;;
     (ok)            result='no change' ;;
     (diff)          result='would change' ;;
     (changed)       result=verified
@@ -368,32 +396,48 @@ _defaults_format() {
 # _defaults_pair <domain> <key> <type> <value> [...]
 # Sets REPLY to "<current> → <desired>" for the first key that is not as
 # declared, or for the first key when all are. Returns 0 only when all are.
+# Sets reply to the same pair, the stored type, the declared type, the
+# domain and the key of the first key stored with another type, or to
+# nothing when no key is. Every key is read once.
 _defaults_pair() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  local first=''
-  local -i i
+  local first='' differs='' pair
+  local -a clash
+  local -i i rc
   for (( i = 1; i <= $#; i += 4 )); do
-    if ! _defaults_key "${@[i]}" "${@[i+1]}" "${@[i+2]}" "${@[i+3]}"; then
-      REPLY="$REPLY → ${@[i+3]}"
-      return 1
+    _defaults_key "${@[i]}" "${@[i+1]}" "${@[i+2]}" "${@[i+3]}"
+    rc=$?
+    pair="$REPLY → ${@[i+3]}"
+    (( i == 1 )) && first=$pair
+    (( rc )) && [[ -z $differs ]] && differs=$pair
+    if (( $#reply && ! $#clash )); then
+      clash=( "$pair" "$reply[1]" "${@[i+2]}" "${@[i]}" "${@[i+1]}" )
     fi
-    (( i == 1 )) && first="$REPLY → ${@[i+3]}"
   done
-  REPLY=$first
+  reply=( "${clash[@]}" )
+  REPLY=${differs:-$first}
+  [[ -z $differs ]]
 }
 
 # _defaults_key <domain> <key> <type> <value>
 # Reads one key. Sets REPLY to its value as shown on the line; returns 0
-# when it holds the declared value with the declared type.
+# when it holds the declared value with the declared type. Sets reply to
+# the stored type when the key exists with another type, or to nothing.
 _defaults_key() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  local read_out type_out
-  local -i read_rc type_rc
+  local read_out type_out word=''
+  local -i read_rc type_rc rc
   _defaults_probe read "$1" "$2"
   read_rc=$? read_out=$REPLY
   _defaults_probe read-type "$1" "$2"
   type_rc=$? type_out=$REPLY
+  _defaults_clash_word "$3" $read_rc "$read_out" $type_rc "$type_out" && word=$REPLY
   _defaults_key_state "$3" "$4" $read_rc "$read_out" $type_rc "$type_out"
+  rc=$?
+  # idiom: ${word:+"$word"} is the word when it is set and not empty, and
+  # nothing at all otherwise, so reply gets one element or none.
+  reply=( ${word:+"$word"} )
+  return $rc
 }
 
 # _defaults_probe <read or read-type> <domain> <key>
@@ -577,6 +621,32 @@ _defaults_key_state() {
     REPLY=$shown
     return 1
   fi
+}
+
+# _defaults_clash_word <type> <read status> <read stdout> <read-type status> <read-type stdout>
+# Sets REPLY to the type word read-type printed, and returns 0, only when
+# the key exists, both reads can be parsed, and the word is not the
+# declared type. A missing or unreadable key returns 1.
+_defaults_clash_word() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local type=$1 word
+  _defaults_read_state $2 "$3" || { REPLY=''; return 1 }
+  _defaults_type_word $4 "$5" || { REPLY=''; return 1 }
+  word=$REPLY
+  if [[ ${_DEFAULTS_TYPE_WORDS[$word]-} == $type ]]; then
+    REPLY=''
+    return 1
+  fi
+  REPLY=$word
+}
+
+# _defaults_type_result <stored word> <declared type> <domain> <key>
+# Sets REPLY to the result of a warning line: both types, then what to do.
+_defaults_type_result() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  # idiom: (q-) quotes a word only when the shell would need it, with
+  # single quotes, so the command can be pasted as shown.
+  REPLY="kept: stored as $1, declared $2 — fix the type in macos/defaults.conf, or delete the key with defaults delete ${(q-)3} ${(q-)4}, then re-run"
 }
 
 # _defaults_read_state <status> <stdout>
