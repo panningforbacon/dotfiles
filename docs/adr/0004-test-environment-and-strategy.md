@@ -5,7 +5,7 @@
 | **Status** | Accepted — test framework chosen by spike S-6 |
 | **Date** | 2026-09-28 |
 | **Deciders** | PO (environment), tech lead (strategy) |
-| **Related** | DEC-3, DEC-4, DEC-7, DEC-8, DEC-9 (superseded), DEC-37, DEC-18, DEC-31; D3, M2, M3, M4; CR-2, CR-4, CR-5, CR-7, CR-15; spike S-6 |
+| **Related** | DEC-3, DEC-4, DEC-7, DEC-8, DEC-9 (superseded), DEC-37, DEC-18, DEC-31; D3, M2, M3, M4; CR-2, CR-4, CR-5, CR-7, CR-15, CR-34; spike S-6 |
 
 ## Context
 
@@ -51,7 +51,7 @@ Four layers of evidence, from cheapest to most expensive:
 ## Consequences
 
 - Fresh-install bugs surface at the release wipe, on the stakeholder's only machine. Mitigations: the pre-wipe backup (CR-4), idempotency (FR-14.3), and exercising the clone path with a temporary `DOTFILES_DIR`.
-- M4 evidence exists for macOS 27 only. The repo lists unverified settings explicitly (CR-2).
+- M4 is measured on the verified-tier version, macOS 27: each §8.4 intent's line in the run (CR-34). No file records the effect of each setting.
 - Every story's acceptance includes the three-run live sequence.
 - ShellSpec has not been released since January 2021. It depends only on POSIX `sh` and zsh 5.9, and the vendored copy is pinned, so the risk is limited to a future macOS changing either shell. Specs stay thin (fixtures and assertions; logic lives in `lib/`), so a move to the bats-core fallback is a rewrite of test files only.
 - ShellSpec's DSL (`Describe`, `It`, `When`, `The`) is a small extra syntax. Everything outside its keywords is ordinary zsh.
@@ -64,3 +64,4 @@ Four layers of evidence, from cheapest to most expensive:
 | 0.2 | 2026-09-28 | Updated unreachable branches after CR-12, CR-13 and CR-15. |
 | 0.3 | 2026-09-30 | Recorded the pending test framework: ShellSpec 0.28.1, vendored, run under `zsh -f` (spike S-6). Filling a decision this ADR marked pending, per working agreements §6. |
 | 0.4 | 2026-12-06 | Context corrected: the Mac was never upgraded to macOS 27 and stays on 26 until sprint 8 (DEC-37 supersedes DEC-9). Correcting an error, per working agreements §6. |
+| 0.5 | 2026-12-13 | Consequences: M4 is measured by each intent's line in the run, with no per-setting evidence record (CR-34). Following an approved CR that leaves this ADR's decision standing, per working agreements §6 (sprint 10, D1; issue #ISSUE_NO). |
