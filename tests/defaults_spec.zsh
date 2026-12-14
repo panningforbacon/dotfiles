@@ -163,9 +163,9 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
     It 'missing: creates it and prints one CHANGED line (CR-18)'
       When call mod_defaults_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start'
-      The line 2 of stdout should equal '10:41:02  CHANGED  [defaults]        Screenshots folder: created — verified'
-      The line 3 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [defaults]                   start'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [defaults]                   Screenshots folder: created — verified'
+      The line 3 of stdout should equal '10:41:02  ■        [defaults]                   finish — 1 changed · 0 ok · 0 failed'
       The lines of stdout should equal 3
       The stderr should equal ''
       The value "$(kind_of_shots)" should equal folder
@@ -175,8 +175,8 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
       mkdir $SHOTS
       When call mod_defaults_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [defaults]        Screenshots folder: already present — skipping'
-      The line 3 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 1 ok · 0 failed'
+      The line 2 of stdout should equal '10:41:02  OK       [defaults]                   Screenshots folder: already present — skipping'
+      The line 3 of stdout should equal '10:41:02  ■        [defaults]                   finish — 0 changed · 1 ok · 0 failed'
       The lines of stdout should equal 3
       The stderr should equal ''
     End
@@ -185,16 +185,16 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
       run_twice() { mod_defaults_run > /dev/null; mod_defaults_run }
       When call run_twice
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [defaults]        Screenshots folder: already present — skipping'
-      The line 3 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 1 ok · 0 failed'
+      The line 2 of stdout should equal '10:41:02  OK       [defaults]                   Screenshots folder: already present — skipping'
+      The line 3 of stdout should equal '10:41:02  ■        [defaults]                   finish — 0 changed · 1 ok · 0 failed'
     End
 
     It 'a regular file at the path: FAIL names the path and the remedy; the file is untouched (FR-14.2, FR-15.1)'
       print -r -- 'keep me' > $SHOTS
       When call mod_defaults_run
       The status should equal 1
-      The stderr should equal '10:41:02  FAIL     [defaults]        Screenshots folder: found something that is not a folder, left untouched — move aside whatever is at ~/Desktop/Screenshots, then re-run'
-      The line 2 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 1 failed'
+      The stderr should equal '10:41:02  FAIL     [defaults]                   Screenshots folder: found something that is not a folder, left untouched — move aside whatever is at ~/Desktop/Screenshots, then re-run'
+      The line 2 of stdout should equal '10:41:02  ■        [defaults]                   finish — 0 changed · 0 ok · 1 failed'
       The lines of stdout should equal 2
       The value "$(kind_of_shots)" should equal file
       The contents of file "$SHOTS" should equal 'keep me'
@@ -224,7 +224,7 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
       When call mod_defaults_run
       The status should equal 1
       The lines of stderr should equal 1
-      The stderr should start with '10:41:02  FAIL     [defaults]        Screenshots folder: mkdir'
+      The stderr should start with '10:41:02  FAIL     [defaults]                   Screenshots folder: mkdir'
       The stderr should end with '— move aside whatever is at ~/Desktop/Screenshots, then re-run'
       The stdout should include '0 changed · 0 ok · 1 failed'
     End
@@ -235,7 +235,7 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
       CHECK_MODE=1
       When call mod_defaults_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  DIFF     [defaults]        Screenshots folder: missing — would change'
+      The line 2 of stdout should equal '10:41:02  DIFF     [defaults]                   Screenshots folder: missing — would change'
       The lines of stdout should equal 3
       The stderr should equal ''
       The value "$(kind_of_shots)" should equal missing
@@ -258,7 +258,7 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
       print -r -- 'keep me' > $SHOTS
       When call mod_defaults_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  DIFF     [defaults]        Screenshots folder: not a folder — would change'
+      The line 2 of stdout should equal '10:41:02  DIFF     [defaults]                   Screenshots folder: not a folder — would change'
       The contents of file "$SHOTS" should equal 'keep me'
     End
   End
@@ -276,22 +276,22 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
     It 'a first run: one block per area in file order, one compact line per intent, then the restarts and the stage finish'
       When call mod_defaults_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start'
-      The line 2 of stdout should equal '10:41:02  CHANGED  [defaults]        Screenshots folder: created — verified'
-      The line 3 of stdout should equal '10:41:02  ▶        [defaults.dock]   start'
-      The line 4 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_ICON"
-      The line 5 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_RECENTS"
-      The line 6 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_DELAY"
-      The line 7 of stdout should equal '10:41:02  ■        [defaults.dock]   finish — 3 changed · 0 ok · 0 failed'
-      The line 8 of stdout should equal '10:41:02  ▶        [defaults.finder]  start'
-      The line 9 of stdout should equal '10:41:02  CHANGED  [defaults.finder]  list view default ...  (unset) → Nlsv    verified · needs logout'
-      The line 10 of stdout should equal '10:41:02  ■        [defaults.finder]  finish — 1 changed · 0 ok · 0 failed'
-      The line 11 of stdout should equal '10:41:02  ▶        [defaults.trackpad]  start'
-      The line 12 of stdout should equal '10:41:02  CHANGED  [defaults.trackpad]  tap to click ...  (unset) → true    verified'
-      The line 13 of stdout should equal '10:41:02  ■        [defaults.trackpad]  finish — 1 changed · 0 ok · 0 failed'
-      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]        Dock: restarted — verified'
-      The line 15 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
-      The line 16 of stdout should equal '10:41:02  ■        [defaults]        finish — 3 changed · 0 ok · 0 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [defaults]                   start'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [defaults]                   Screenshots folder: created — verified'
+      The line 3 of stdout should equal '10:41:02  ▶        [defaults.dock]              start'
+      The line 4 of stdout should equal "10:41:02  CHANGED  [defaults.dock]              $DOCK_ICON"
+      The line 5 of stdout should equal "10:41:02  CHANGED  [defaults.dock]              $DOCK_RECENTS"
+      The line 6 of stdout should equal "10:41:02  CHANGED  [defaults.dock]              $DOCK_DELAY"
+      The line 7 of stdout should equal '10:41:02  ■        [defaults.dock]              finish — 3 changed · 0 ok · 0 failed'
+      The line 8 of stdout should equal '10:41:02  ▶        [defaults.finder]            start'
+      The line 9 of stdout should equal '10:41:02  CHANGED  [defaults.finder]            list view default ...  (unset) → Nlsv    verified · needs logout'
+      The line 10 of stdout should equal '10:41:02  ■        [defaults.finder]            finish — 1 changed · 0 ok · 0 failed'
+      The line 11 of stdout should equal '10:41:02  ▶        [defaults.trackpad]          start'
+      The line 12 of stdout should equal '10:41:02  CHANGED  [defaults.trackpad]          tap to click ...  (unset) → true    verified'
+      The line 13 of stdout should equal '10:41:02  ■        [defaults.trackpad]          finish — 1 changed · 0 ok · 0 failed'
+      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]                   Dock: restarted — verified'
+      The line 15 of stdout should equal '10:41:02  CHANGED  [defaults]                   Finder: restarted — verified'
+      The line 16 of stdout should equal '10:41:02  ■        [defaults]                   finish — 3 changed · 0 ok · 0 failed'
       The lines of stdout should equal 16
       The stderr should equal ''
     End
@@ -319,12 +319,12 @@ integer 1"
       run_twice() { mod_defaults_run > /dev/null; : > $WORK/defaults-calls; mod_defaults_run }
       When call run_twice
       The status should equal 0
-      The line 4 of stdout should equal '10:41:02  OK       [defaults.dock]   icon size ..........  48 → 48          no change'
-      The line 5 of stdout should equal '10:41:02  OK       [defaults.dock]   hide recent apps ...  false → false    no change'
-      The line 6 of stdout should equal '10:41:02  OK       [defaults.dock]   auto-hide delay ....  0 → 0            no change'
-      The line 9 of stdout should equal '10:41:02  OK       [defaults.finder]  list view default ...  Nlsv → Nlsv    no change'
-      The line 12 of stdout should equal '10:41:02  OK       [defaults.trackpad]  tap to click ...  true → true    no change'
-      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 1 ok · 0 failed'
+      The line 4 of stdout should equal '10:41:02  OK       [defaults.dock]              icon size ..........  48 → 48          no change'
+      The line 5 of stdout should equal '10:41:02  OK       [defaults.dock]              hide recent apps ...  false → false    no change'
+      The line 6 of stdout should equal '10:41:02  OK       [defaults.dock]              auto-hide delay ....  0 → 0            no change'
+      The line 9 of stdout should equal '10:41:02  OK       [defaults.finder]            list view default ...  Nlsv → Nlsv    no change'
+      The line 12 of stdout should equal '10:41:02  OK       [defaults.trackpad]          tap to click ...  true → true    no change'
+      The line 14 of stdout should equal '10:41:02  ■        [defaults]                   finish — 0 changed · 1 ok · 0 failed'
       The value "$(writes)" should equal ''
     End
 
@@ -332,8 +332,8 @@ integer 1"
       CHECK_MODE=1
       When call mod_defaults_run
       The status should equal 0
-      The line 4 of stdout should equal '10:41:02  DIFF     [defaults.dock]   icon size ..........  (unset) → 48       would change'
-      The line 9 of stdout should equal '10:41:02  DIFF     [defaults.finder]  list view default ...  (unset) → Nlsv    would change'
+      The line 4 of stdout should equal '10:41:02  DIFF     [defaults.dock]              icon size ..........  (unset) → 48       would change'
+      The line 9 of stdout should equal '10:41:02  DIFF     [defaults.finder]            list view default ...  (unset) → Nlsv    would change'
       The value "$(writes)" should equal ''
       The value "$(state_of com.apple.dock tilesize)" should equal unset
       The value "${LOG_COUNTS[defaults.dock:would_change]}" should equal 3
@@ -345,24 +345,24 @@ integer 1"
       holds com.apple.dock autohide-delay float 0.0
       holds com.apple.finder FXPreferredViewStyle string icnv
       When call mod_defaults_run
-      The line 4 of stdout should equal '10:41:02  OK       [defaults.dock]   icon size ..........  48 → 48          no change'
-      The line 5 of stdout should equal '10:41:02  OK       [defaults.dock]   hide recent apps ...  false → false    no change'
-      The line 6 of stdout should equal '10:41:02  OK       [defaults.dock]   auto-hide delay ....  0.0 → 0          no change'
-      The line 9 of stdout should equal '10:41:02  CHANGED  [defaults.finder]  list view default ...  icnv → Nlsv    verified · needs logout'
+      The line 4 of stdout should equal '10:41:02  OK       [defaults.dock]              icon size ..........  48 → 48          no change'
+      The line 5 of stdout should equal '10:41:02  OK       [defaults.dock]              hide recent apps ...  false → false    no change'
+      The line 6 of stdout should equal '10:41:02  OK       [defaults.dock]              auto-hide delay ....  0.0 → 0          no change'
+      The line 9 of stdout should equal '10:41:02  CHANGED  [defaults.finder]            list view default ...  icnv → Nlsv    verified · needs logout'
       The value "$(writes | grep -c com.apple.dock)" should equal 0
     End
 
     It 'a key stored with another type differs, shows that type, and is rewritten with the declared one'
       holds com.apple.dock show-recents integer 0
       When call mod_defaults_run
-      The line 5 of stdout should equal '10:41:02  CHANGED  [defaults.dock]   hide recent apps ...  0 (integer) → false    verified'
+      The line 5 of stdout should equal '10:41:02  CHANGED  [defaults.dock]              hide recent apps ...  0 (integer) → false    verified'
       The value "$(state_of com.apple.dock show-recents)" should equal 'boolean 0'
     End
 
     It 'an intent with several keys shows the first that differs, and writes every key'
       holds com.apple.AppleMultitouchTrackpad Clicking boolean 1
       When call mod_defaults_run
-      The line 12 of stdout should equal '10:41:02  CHANGED  [defaults.trackpad]  tap to click ...  (unset) → 1    verified'
+      The line 12 of stdout should equal '10:41:02  CHANGED  [defaults.trackpad]          tap to click ...  (unset) → 1    verified'
       The value "$(writes | grep -c -E 'Clicking|tapBehavior')" should equal 2
     End
 
@@ -370,11 +370,11 @@ integer 1"
       : > $WORK/write-noop
       When call mod_defaults_run
       The status should equal 1
-      The line 1 of stderr should equal "10:41:02  FAIL     [defaults.dock]   icon size ..........  (unset) → 48       read-back: (unset) — $READBACK"
+      The line 1 of stderr should equal "10:41:02  FAIL     [defaults.dock]              icon size ..........  (unset) → 48       read-back: (unset) — $READBACK"
       The lines of stderr should equal 5
-      The line 4 of stdout should equal '10:41:02  ■        [defaults.dock]   finish — 0 changed · 0 ok · 3 failed'
-      The line 8 of stdout should equal '10:41:02  ■        [defaults.trackpad]  finish — 0 changed · 0 ok · 1 failed'
-      The line 9 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
+      The line 4 of stdout should equal '10:41:02  ■        [defaults.dock]              finish — 0 changed · 0 ok · 3 failed'
+      The line 8 of stdout should equal '10:41:02  ■        [defaults.trackpad]          finish — 0 changed · 0 ok · 1 failed'
+      The line 9 of stdout should equal '10:41:02  ■        [defaults]                   finish — 1 changed · 0 ok · 0 failed'
       The lines of stdout should equal 9
     End
 
@@ -382,16 +382,16 @@ integer 1"
       : > $WORK/write-as-integer
       When call mod_defaults_run
       The status should equal 1
-      The line 4 of stdout should equal "10:41:02  CHANGED  [defaults.dock]   $DOCK_ICON"
-      The line 1 of stderr should equal "10:41:02  FAIL     [defaults.dock]   hide recent apps ...  (unset) → false    read-back: 0 (integer) — $READBACK"
+      The line 4 of stdout should equal "10:41:02  CHANGED  [defaults.dock]              $DOCK_ICON"
+      The line 1 of stderr should equal "10:41:02  FAIL     [defaults.dock]              hide recent apps ...  (unset) → false    read-back: 0 (integer) — $READBACK"
     End
 
     It 'a failed write: FAIL quotes defaults and stops that intent at its first key'
       : > $WORK/write-fails
       When call mod_defaults_run
       The status should equal 1
-      The line 1 of stderr should equal '10:41:02  FAIL     [defaults.dock]   icon size ..........  (unset) → 48       write failed: Could not write domain com.apple.dock; exiting — fix what defaults reported, then re-run'
-      The stdout should include '[defaults.dock]   finish — 0 changed · 0 ok · 3 failed'
+      The line 1 of stderr should equal '10:41:02  FAIL     [defaults.dock]              icon size ..........  (unset) → 48       write failed: Could not write domain com.apple.dock; exiting — fix what defaults reported, then re-run'
+      The stdout should include '[defaults.dock]              finish — 0 changed · 0 ok · 3 failed'
       The value "$(writes | grep -c -E 'Clicking|tapBehavior')" should equal 1
     End
 
@@ -400,17 +400,17 @@ integer 1"
       : > $WORK/read-broken
       When call mod_defaults_run
       The status should equal 0
-      The line 4 of stdout should equal '10:41:02  DIFF     [defaults.dock]   icon size ..........  (unreadable) → 48       would change'
+      The line 4 of stdout should equal '10:41:02  DIFF     [defaults.dock]              icon size ..........  (unreadable) → 48       would change'
     End
 
     It 'a mistake in the manifest: one FAIL, nothing written, no folder created, returns 1 (issue 94 decision 3)'
       use bool-maybe.conf
       When call mod_defaults_run
       The status should equal 1
-      The line 1 of stdout should equal '10:41:02  ▶        [defaults]        start'
-      The line 2 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 1 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [defaults]                   start'
+      The line 2 of stdout should equal '10:41:02  ■        [defaults]                   finish — 0 changed · 0 ok · 1 failed'
       The lines of stdout should equal 2
-      The stderr should start with '10:41:02  FAIL     [defaults]        macos/defaults.conf: line 3:'
+      The stderr should start with '10:41:02  FAIL     [defaults]                   macos/defaults.conf: line 3:'
       The value "$(kind_of_shots)" should equal missing
       The path "$WORK/defaults-calls" should not be exist
     End
@@ -419,9 +419,9 @@ integer 1"
       rm $WORK/checkout/macos/defaults.conf
       When call mod_defaults_run
       The status should equal 1
-      The stdout should equal '10:41:02  ▶        [defaults]        start
-10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 1 failed'
-      The stderr should equal '10:41:02  FAIL     [defaults]        macos/defaults.conf: missing — restore it with git checkout -- macos/defaults.conf, then re-run'
+      The stdout should equal '10:41:02  ▶        [defaults]                   start
+10:41:02  ■        [defaults]                   finish — 0 changed · 0 ok · 1 failed'
+      The stderr should equal '10:41:02  FAIL     [defaults]                   macos/defaults.conf: missing — restore it with git checkout -- macos/defaults.conf, then re-run'
       The value "$(kind_of_shots)" should equal missing
     End
   End
@@ -433,9 +433,9 @@ integer 1"
       use engine.conf
       When call mod_defaults_run
       The status should equal 0
-      The line 13 of stdout should equal '10:41:02  ■        [defaults.trackpad]  finish — 1 changed · 0 ok · 0 failed'
-      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]        Dock: restarted — verified'
-      The line 15 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
+      The line 13 of stdout should equal '10:41:02  ■        [defaults.trackpad]          finish — 1 changed · 0 ok · 0 failed'
+      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]                   Dock: restarted — verified'
+      The line 15 of stdout should equal '10:41:02  CHANGED  [defaults]                   Finder: restarted — verified'
       The value "$(killalls)" should equal $'Dock\nFinder'
       The value "$(<$WORK/pids/Dock)" should equal 1411
     End
@@ -446,9 +446,9 @@ integer 1"
       holds com.apple.desktopservices DSDontWriteUSBStores boolean 1
       When call mod_defaults_run
       The status should equal 0
-      The stdout should include '[defaults.spaces]  don'"'"'t reorder spaces by use'
-      The line 10 of stdout should equal '10:41:02  CHANGED  [defaults]        Dock: restarted — verified'
-      The line 11 of stdout should equal '10:41:02  ■        [defaults]        finish — 2 changed · 0 ok · 0 failed'
+      The stdout should include '[defaults.spaces]            don'"'"'t reorder spaces by use'
+      The line 10 of stdout should equal '10:41:02  CHANGED  [defaults]                   Dock: restarted — verified'
+      The line 11 of stdout should equal '10:41:02  ■        [defaults]                   finish — 2 changed · 0 ok · 0 failed'
       The lines of stdout should equal 11
       The value "$(killalls)" should equal Dock
     End
@@ -459,7 +459,7 @@ integer 1"
       holds com.apple.desktopservices DSDontWriteUSBStores boolean 1
       When call mod_defaults_run
       The status should equal 0
-      The line 10 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
+      The line 10 of stdout should equal '10:41:02  CHANGED  [defaults]                   Finder: restarted — verified'
       The value "$(killalls)" should equal Finder
     End
 
@@ -471,7 +471,7 @@ integer 1"
       The status should equal 0
       The stdout should include 'no .DS_Store on USB volumes ...  (unset) → true'
       The stdout should not include 'restarted'
-      The line 10 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 0 failed'
+      The line 10 of stdout should equal '10:41:02  ■        [defaults]                   finish — 1 changed · 0 ok · 0 failed'
       The path "$WORK/killall-calls" should not be exist
       The path "$WORK/pgrep-calls" should not be exist
     End
@@ -482,7 +482,7 @@ integer 1"
       When call run_twice
       The status should equal 0
       The stdout should not include 'restarted'
-      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 1 ok · 0 failed'
+      The line 14 of stdout should equal '10:41:02  ■        [defaults]                   finish — 0 changed · 1 ok · 0 failed'
       The path "$WORK/killall-calls" should not be exist
       The path "$WORK/pgrep-calls" should not be exist
     End
@@ -504,7 +504,7 @@ integer 1"
       The status should equal 0
       The stdout should not include 'Dock:'
       The stdout should not include 'Finder:'
-      The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 0 changed · 0 ok · 0 failed'
+      The line 14 of stdout should equal '10:41:02  ■        [defaults]                   finish — 0 changed · 0 ok · 0 failed'
       The path "$WORK/killall-calls" should not be exist
       The path "$WORK/pgrep-calls" should not be exist
     End
@@ -521,9 +521,9 @@ integer 1"
       : > $WORK/killall-fails-Dock
       When call mod_defaults_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [defaults]        Dock: No matching processes belonging to you were found — $RESTART_REMEDY"
-      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]        Finder: restarted — verified'
-      The line 15 of stdout should equal '10:41:02  ■        [defaults]        finish — 2 changed · 0 ok · 1 failed'
+      The stderr should equal "10:41:02  FAIL     [defaults]                   Dock: No matching processes belonging to you were found — $RESTART_REMEDY"
+      The line 14 of stdout should equal '10:41:02  CHANGED  [defaults]                   Finder: restarted — verified'
+      The line 15 of stdout should equal '10:41:02  ■        [defaults]                   finish — 2 changed · 0 ok · 1 failed'
     End
 
     Describe 'no new process within the wait: one FAIL with the remedy (decision 3)'
@@ -538,9 +538,9 @@ integer 1"
         : > $WORK/$1
         When call mod_defaults_run
         The status should equal 1
-        The line 1 of stderr should equal "10:41:02  FAIL     [defaults]        Dock: expected running, found no new process — $RESTART_REMEDY"
+        The line 1 of stderr should equal "10:41:02  FAIL     [defaults]                   Dock: expected running, found no new process — $RESTART_REMEDY"
         The lines of stderr should equal 2
-        The line 14 of stdout should equal '10:41:02  ■        [defaults]        finish — 1 changed · 0 ok · 2 failed'
+        The line 14 of stdout should equal '10:41:02  ■        [defaults]                   finish — 1 changed · 0 ok · 2 failed'
         # One read before the restart, then one every half second for 1 s.
         The value "$(grep -c -x -- "-x -U $UID Dock" $WORK/pgrep-calls)" should equal 3
       End
@@ -767,7 +767,7 @@ integer 1"
       failed_load() { _defaults_load_manifest $CONF/bool-maybe.conf macos/defaults.conf; local rc=$?; print -r -- "rc=$rc rows=$#reply" }
       When call failed_load
       The output should equal 'rc=1 rows=0'
-      The stderr should equal "10:41:02  FAIL     [defaults]        macos/defaults.conf: line 3: 'maybe' is not a -bool value; use true or false (got 'com.apple.dock autohide -bool maybe') — fix that line, then re-run"
+      The stderr should equal "10:41:02  FAIL     [defaults]                   macos/defaults.conf: line 3: 'maybe' is not a -bool value; use true or false (got 'com.apple.dock autohide -bool maybe') — fix that line, then re-run"
       The value "${LOG_COUNTS[defaults:failed]}" should equal 1
     End
 
@@ -776,14 +776,14 @@ integer 1"
       When call _defaults_load_manifest $CONF/no-such.conf macos/defaults.conf
       The status should equal 1
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [defaults]        macos/defaults.conf: missing — restore it with git checkout -- macos/defaults.conf, then re-run'
+      The stderr should equal '10:41:02  FAIL     [defaults]                   macos/defaults.conf: missing — restore it with git checkout -- macos/defaults.conf, then re-run'
     End
 
     It 'a folder in its place: one FAIL that it cannot be read'
       LOG_MODULE=defaults
       When call _defaults_load_manifest $CONF macos/defaults.conf
       The status should equal 1
-      The stderr should equal '10:41:02  FAIL     [defaults]        macos/defaults.conf: cannot be read — check it with ls -l macos/defaults.conf, then re-run'
+      The stderr should equal '10:41:02  FAIL     [defaults]                   macos/defaults.conf: cannot be read — check it with ls -l macos/defaults.conf, then re-run'
     End
 
     is_root() { (( EUID == 0 )) }

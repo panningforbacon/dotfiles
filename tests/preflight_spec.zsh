@@ -131,12 +131,12 @@ Describe 'modules/preflight.zsh'
     It 'macOS 27 on Apple Silicon: two OK lines, the password prompt, returns 0 (FR-2.1 to FR-2.3)'
       When call mod_preflight_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start'
-      The line 2 of stdout should equal '10:41:02  OK       [preflight]       Apple Silicon: arm64 — supported'
-      The line 3 of stdout should equal '10:41:02  OK       [preflight]       macOS: 27.0 — verified tier'
-      The line 4 of stdout should equal '10:41:02  ACTION   [preflight]       admin password: type your Mac password at the prompt below.'
-      The line 5 of stdout should equal '10:41:02  OK       [preflight]       admin password: accepted — sudo ticket kept valid for this run'
-      The line 6 of stdout should equal '10:41:02  ■        [preflight]       finish — 0 changed · 3 ok · 0 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [preflight]                  start'
+      The line 2 of stdout should equal '10:41:02  OK       [preflight]                  Apple Silicon: arm64 — supported'
+      The line 3 of stdout should equal '10:41:02  OK       [preflight]                  macOS: 27.0 — verified tier'
+      The line 4 of stdout should equal '10:41:02  ACTION   [preflight]                  admin password: type your Mac password at the prompt below.'
+      The line 5 of stdout should equal '10:41:02  OK       [preflight]                  admin password: accepted — sudo ticket kept valid for this run'
+      The line 6 of stdout should equal '10:41:02  ■        [preflight]                  finish — 0 changed · 3 ok · 0 failed'
       The stderr should equal ''
       The value "$(counts)" should equal 'ok=3 changed=0 would_change=0 failed=0'
     End
@@ -145,7 +145,7 @@ Describe 'modules/preflight.zsh'
       SW_VERS_FIXTURE=26.3.1
       When call mod_preflight_run
       The status should equal 0
-      The line 3 of stdout should equal '10:41:02  WARN     [preflight]       macOS: 26.3.1 is in the tolerated tier — unverified, continuing'
+      The line 3 of stdout should equal '10:41:02  WARN     [preflight]                  macOS: 26.3.1 is in the tolerated tier — unverified, continuing'
       The stderr should equal ''
       The value "$(counts)" should equal 'ok=2 changed=0 would_change=0 failed=0'
     End
@@ -154,7 +154,7 @@ Describe 'modules/preflight.zsh'
       SW_VERS_FIXTURE=15.7.1
       When call mod_preflight_run
       The status should equal 2
-      The stderr should equal '10:41:02  FAIL     [preflight]       macOS: expected 26 or 27, found 15.7.1 — update macOS in System Settings, then re-run'
+      The stderr should equal '10:41:02  FAIL     [preflight]                  macOS: expected 26 or 27, found 15.7.1 — update macOS in System Settings, then re-run'
       The stdout should include 'Apple Silicon: arm64 — supported'
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
     End
@@ -163,7 +163,7 @@ Describe 'modules/preflight.zsh'
       SW_VERS_FIXTURE=28.0
       When call mod_preflight_run
       The status should equal 2
-      The stderr should equal '10:41:02  FAIL     [preflight]       macOS: expected 26 or 27, found 28.0 — this macOS is newer than the project supports; it has to be verified first (see the README)'
+      The stderr should equal '10:41:02  FAIL     [preflight]                  macOS: expected 26 or 27, found 28.0 — this macOS is newer than the project supports; it has to be verified first (see the README)'
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
     End
 
@@ -179,7 +179,7 @@ Describe 'modules/preflight.zsh'
       SYSCTL_FIXTURE=arm64-intel
       When call mod_preflight_run
       The status should equal 2
-      The stderr should equal '10:41:02  FAIL     [preflight]       Apple Silicon: expected arm64, found Intel — this project supports Apple Silicon only'
+      The stderr should equal '10:41:02  FAIL     [preflight]                  Apple Silicon: expected arm64, found Intel — this project supports Apple Silicon only'
       The stdout should include 'macOS: 27.0 — verified tier'
     End
 
@@ -197,7 +197,7 @@ Describe 'modules/preflight.zsh'
         CHECK_MODE=1; SYSCTL_FIXTURE=arm64-intel
         When call mod_preflight_run
         The status should equal 2
-        The stderr should include 'FAIL     [preflight]       Apple Silicon: expected arm64, found Intel'
+        The stderr should include 'FAIL     [preflight]                  Apple Silicon: expected arm64, found Intel'
         The stdout should not include 'DIFF'
       End
 
@@ -205,7 +205,7 @@ Describe 'modules/preflight.zsh'
         CHECK_MODE=1; SW_VERS_FIXTURE=15.7.1
         When call mod_preflight_run
         The status should equal 2
-        The stderr should include 'FAIL     [preflight]       macOS: expected 26 or 27, found 15.7.1'
+        The stderr should include 'FAIL     [preflight]                  macOS: expected 26 or 27, found 15.7.1'
         The stdout should not include 'DIFF'
       End
 
@@ -222,7 +222,7 @@ Describe 'modules/preflight.zsh'
         started() { mod_preflight_run; print -r -- "loop=$(loop_state $_SUDO_KEEPALIVE_PID)" }
         When call started
         The status should equal 0
-        The line 4 of stdout should include 'ACTION   [preflight]       admin password:'
+        The line 4 of stdout should include 'ACTION   [preflight]                  admin password:'
         The line 7 of stdout should equal 'loop=running'
         The contents of file "$STUB_DIR/calls" should equal "-n -v${SHELLSPEC_LF}-v"
       End
@@ -231,7 +231,7 @@ Describe 'modules/preflight.zsh'
         : > $STUB_DIR/ticket
         When call mod_preflight_run
         The status should equal 0
-        The line 4 of stdout should equal '10:41:02  OK       [preflight]       admin password: existing sudo ticket still valid — not asked again'
+        The line 4 of stdout should equal '10:41:02  OK       [preflight]                  admin password: existing sudo ticket still valid — not asked again'
         The stdout should not include 'ACTION'
         The stdout should include 'finish — 0 changed · 3 ok · 0 failed'
         The contents of file "$STUB_DIR/calls" should equal '-n -v'
@@ -243,7 +243,7 @@ Describe 'modules/preflight.zsh'
         When call mod_preflight_run
         The status should equal 2
         The line 1 of stderr should equal 'Sorry, try again.'
-        The line 2 of stderr should equal '10:41:02  FAIL     [preflight]       admin password: sudo refused it — check the password, and that this account is an administrator in System Settings → Users & Groups, then re-run'
+        The line 2 of stderr should equal '10:41:02  FAIL     [preflight]                  admin password: sudo refused it — check the password, and that this account is an administrator in System Settings → Users & Groups, then re-run'
         The lines of stderr should equal 2
         The stdout should include 'finish — 0 changed · 2 ok · 1 failed'
         The variable _SUDO_KEEPALIVE_PID should equal ''
@@ -270,7 +270,7 @@ Describe 'modules/preflight.zsh'
         CHECK_MODE=1
         When call mod_preflight_run
         The status should equal 0
-        The line 4 of stdout should equal '10:41:02  NOTE     [preflight]       admin password: not requested in check mode'
+        The line 4 of stdout should equal '10:41:02  NOTE     [preflight]                  admin password: not requested in check mode'
         The lines of stdout should equal 5
         The path "$STUB_DIR/calls" should not be exist
         The variable _SUDO_KEEPALIVE_PID should equal ''

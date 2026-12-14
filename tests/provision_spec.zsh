@@ -88,7 +88,7 @@ mod_$1_run() {
       When run provision --nope
       The status should equal 64
       The stdout should equal ''
-      The line 1 of stderr should end with 'FAIL     [provision]       --nope: unknown option — see the usage below'
+      The line 1 of stderr should end with 'FAIL     [provision]                  --nope: unknown option — see the usage below'
       The line 2 of stderr should equal 'usage: bin/provision [--check] [--upgrade] [--help]'
     End
 
@@ -101,27 +101,27 @@ mod_$1_run() {
     It 'no option: check and upgrade modes are off in every stage'
       When run provision
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  NOTE     [preflight]       check=0 upgrade=0'
-      The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          check=0 upgrade=0'
-      The line 8 of stdout should equal '10:41:02  NOTE     [security]        check=0 upgrade=0'
-      The line 11 of stdout should equal '10:41:02  NOTE     [brew]            check=0 upgrade=0'
-      The line 14 of stdout should equal '10:41:02  NOTE     [runtimes]        check=0 upgrade=0'
-      The line 17 of stdout should equal '10:41:02  NOTE     [dotfiles]        check=0 upgrade=0'
-      The line 20 of stdout should equal '10:41:02  NOTE     [identity]        check=0 upgrade=0'
-      The line 23 of stdout should equal '10:41:02  NOTE     [defaults]        check=0 upgrade=0'
+      The line 2 of stdout should equal '10:41:02  NOTE     [preflight]                  check=0 upgrade=0'
+      The line 5 of stdout should equal '10:41:02  NOTE     [inputs]                     check=0 upgrade=0'
+      The line 8 of stdout should equal '10:41:02  NOTE     [security]                   check=0 upgrade=0'
+      The line 11 of stdout should equal '10:41:02  NOTE     [brew]                       check=0 upgrade=0'
+      The line 14 of stdout should equal '10:41:02  NOTE     [runtimes]                   check=0 upgrade=0'
+      The line 17 of stdout should equal '10:41:02  NOTE     [dotfiles]                   check=0 upgrade=0'
+      The line 20 of stdout should equal '10:41:02  NOTE     [identity]                   check=0 upgrade=0'
+      The line 23 of stdout should equal '10:41:02  NOTE     [defaults]                   check=0 upgrade=0'
     End
 
     It '--check and --upgrade reach every stage (FR-16.1, CR-11)'
       When run provision --check --upgrade
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  NOTE     [preflight]       check=1 upgrade=1'
-      The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          check=1 upgrade=1'
-      The line 8 of stdout should equal '10:41:02  NOTE     [security]        check=1 upgrade=1'
-      The line 11 of stdout should equal '10:41:02  NOTE     [brew]            check=1 upgrade=1'
-      The line 14 of stdout should equal '10:41:02  NOTE     [runtimes]        check=1 upgrade=1'
-      The line 17 of stdout should equal '10:41:02  NOTE     [dotfiles]        check=1 upgrade=1'
-      The line 20 of stdout should equal '10:41:02  NOTE     [identity]        check=1 upgrade=1'
-      The line 23 of stdout should equal '10:41:02  NOTE     [defaults]        check=1 upgrade=1'
+      The line 2 of stdout should equal '10:41:02  NOTE     [preflight]                  check=1 upgrade=1'
+      The line 5 of stdout should equal '10:41:02  NOTE     [inputs]                     check=1 upgrade=1'
+      The line 8 of stdout should equal '10:41:02  NOTE     [security]                   check=1 upgrade=1'
+      The line 11 of stdout should equal '10:41:02  NOTE     [brew]                       check=1 upgrade=1'
+      The line 14 of stdout should equal '10:41:02  NOTE     [runtimes]                   check=1 upgrade=1'
+      The line 17 of stdout should equal '10:41:02  NOTE     [dotfiles]                   check=1 upgrade=1'
+      The line 20 of stdout should equal '10:41:02  NOTE     [identity]                   check=1 upgrade=1'
+      The line 23 of stdout should equal '10:41:02  NOTE     [defaults]                   check=1 upgrade=1'
     End
   End
 
@@ -132,16 +132,16 @@ mod_$1_run() {
       export STUB_preflight_LOG=OK STUB_defaults_LOG=CHANGED HOME=$TREE/home
       When run provision
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [preflight]       start'
-      The line 5 of stdout should equal '10:41:02  ▶        [inputs]          start'
-      The line 8 of stdout should equal '10:41:02  ▶        [security]        start'
-      The line 11 of stdout should equal '10:41:02  ▶        [brew]            start'
-      The line 14 of stdout should equal '10:41:02  ▶        [runtimes]        start'
-      The line 17 of stdout should equal '10:41:02  ▶        [dotfiles]        start'
-      The line 20 of stdout should equal '10:41:02  ▶        [identity]        start'
-      The line 23 of stdout should equal '10:41:02  ▶        [defaults]        start'
-      The line 27 of stdout should equal '10:41:02  NOTE     [summary]         run: 1 changed · 1 ok · 0 failed'
-      The line 28 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
+      The line 1 of stdout should equal '10:41:02  ▶        [preflight]                  start'
+      The line 5 of stdout should equal '10:41:02  ▶        [inputs]                     start'
+      The line 8 of stdout should equal '10:41:02  ▶        [security]                   start'
+      The line 11 of stdout should equal '10:41:02  ▶        [brew]                       start'
+      The line 14 of stdout should equal '10:41:02  ▶        [runtimes]                   start'
+      The line 17 of stdout should equal '10:41:02  ▶        [dotfiles]                   start'
+      The line 20 of stdout should equal '10:41:02  ▶        [identity]                   start'
+      The line 23 of stdout should equal '10:41:02  ▶        [defaults]                   start'
+      The line 27 of stdout should equal '10:41:02  NOTE     [summary]                    run: 1 changed · 1 ok · 0 failed'
+      The line 28 of stdout should equal "10:41:02  NOTE     [summary]                    Per-package setup notes: see comments in ${TREE:A}/Brewfile"
       The lines of stdout should equal 28
       The stderr should equal ''
     End
@@ -150,8 +150,8 @@ mod_$1_run() {
       export STUB_preflight_LOG=OK STUB_defaults_LOG=DIFF HOME=$TREE/home
       When run provision --check
       The status should equal 0
-      The line 27 of stdout should equal '10:41:02  NOTE     [summary]         check: 1 would change · 1 ok · 0 failed'
-      The line 28 of stdout should equal "10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ${TREE:A}/Brewfile"
+      The line 27 of stdout should equal '10:41:02  NOTE     [summary]                    check: 1 would change · 1 ok · 0 failed'
+      The line 28 of stdout should equal "10:41:02  NOTE     [summary]                    Per-package setup notes: see comments in ${TREE:A}/Brewfile"
       The lines of stdout should equal 28
     End
 
@@ -161,7 +161,7 @@ mod_$1_run() {
       The status should equal 1
       The stdout should not include '[defaults]'
       The stdout should include 'stopped at security'
-      The stderr should equal '10:41:02  FAIL     [security]        item: stub line'
+      The stderr should equal '10:41:02  FAIL     [security]                   item: stub line'
     End
 
     It 'a brew FAIL stops the run before defaults; exit 1'
@@ -170,7 +170,7 @@ mod_$1_run() {
       The status should equal 1
       The stdout should not include '[defaults]'
       The stdout should include 'stopped at brew'
-      The stderr should equal '10:41:02  FAIL     [brew]            item: stub line'
+      The stderr should equal '10:41:02  FAIL     [brew]                       item: stub line'
     End
 
     It 'a stage returning 1 stops the run; the summary still prints; exit 1'
@@ -178,10 +178,10 @@ mod_$1_run() {
       When run provision
       The status should equal 1
       The stdout should not include '[defaults]'
-      The line 4 of stdout should equal '10:41:02  NOTE     [summary]         run: 0 changed · 0 ok · 1 failed'
-      The line 5 of stdout should equal '10:41:02  NOTE     [summary]         stopped at preflight — fix what it reported, then re-run'
+      The line 4 of stdout should equal '10:41:02  NOTE     [summary]                    run: 0 changed · 0 ok · 1 failed'
+      The line 5 of stdout should equal '10:41:02  NOTE     [summary]                    stopped at preflight — fix what it reported, then re-run'
       The lines of stdout should equal 5
-      The stderr should equal '10:41:02  FAIL     [preflight]       item: stub line'
+      The stderr should equal '10:41:02  FAIL     [preflight]                  item: stub line'
     End
 
     It 'a stage returning 2 stops the run; the summary still prints; exit 2'
@@ -189,8 +189,8 @@ mod_$1_run() {
       When run provision
       The status should equal 2
       The stdout should not include '[defaults]'
-      The line 4 of stdout should equal '10:41:02  NOTE     [summary]         run: 0 changed · 0 ok · 0 failed'
-      The line 5 of stdout should equal '10:41:02  NOTE     [summary]         stopped at preflight — fix what it reported, then re-run'
+      The line 4 of stdout should equal '10:41:02  NOTE     [summary]                    run: 0 changed · 0 ok · 0 failed'
+      The line 5 of stdout should equal '10:41:02  NOTE     [summary]                    stopped at preflight — fix what it reported, then re-run'
       The lines of stdout should equal 5
       The stderr should equal ''
     End
@@ -230,7 +230,7 @@ mod_$1_run() {
       The stdout should end with "$5"
       # FAIL lines go to stderr; a stage returning 2 here logs none.
       if [[ -n $2 ]]; then
-        The stderr should equal '10:41:02  FAIL     [preflight]       item: stub line'
+        The stderr should equal '10:41:02  FAIL     [preflight]                  item: stub line'
       else
         The stderr should equal ''
       fi
@@ -251,7 +251,7 @@ mod_$1_run() {
       export HOME=${TREE:A:h}
       When run provision
       The status should equal 0
-      The line 26 of stdout should equal '10:41:02  NOTE     [summary]         Per-package setup notes: see comments in ~/checkout/Brewfile'
+      The line 26 of stdout should equal '10:41:02  NOTE     [summary]                    Per-package setup notes: see comments in ~/checkout/Brewfile'
       The lines of stdout should equal 26
     End
   End
@@ -261,7 +261,7 @@ mod_$1_run() {
       export STUB_preflight_RC=1
       When run provision
       The status should equal 1
-      The stderr should equal '10:41:02  FAIL     [provision]       preflight: mod_preflight_run returned 1 without a FAIL line — this is a bug in modules/preflight.zsh'
+      The stderr should equal '10:41:02  FAIL     [provision]                  preflight: mod_preflight_run returned 1 without a FAIL line — this is a bug in modules/preflight.zsh'
       The stdout should include 'run: 0 changed · 0 ok · 1 failed'
     End
 
@@ -288,7 +288,7 @@ mod_$1_run() {
       When run provision
       The status should equal 1
       The stdout should not include '▶'
-      The stderr should equal '10:41:02  FAIL     [provision]       defaults: modules/defaults.zsh is missing — restore it (git status shows what changed), then re-run'
+      The stderr should equal '10:41:02  FAIL     [provision]                  defaults: modules/defaults.zsh is missing — restore it (git status shows what changed), then re-run'
       The stdout should end with 'run: 0 changed · 0 ok · 1 failed'
       The stdout should not include 'Per-package setup notes'
     End
@@ -304,7 +304,7 @@ mod_$1_run() {
       When run provision
       The status should equal 1
       The stdout should not include '▶'
-      The stderr should equal '10:41:02  FAIL     [provision]       defaults: modules/defaults.zsh cannot be read — check its permissions with ls -l modules/defaults.zsh, then re-run'
+      The stderr should equal '10:41:02  FAIL     [provision]                  defaults: modules/defaults.zsh cannot be read — check its permissions with ls -l modules/defaults.zsh, then re-run'
       The stdout should end with 'run: 0 changed · 0 ok · 1 failed'
       The stdout should not include 'Per-package setup notes'
     End
@@ -322,7 +322,7 @@ mod_$1_run() {
       When run provision
       The status should equal 1
       The stderr should include 'never_set: parameter not set'
-      The stderr should include 'FAIL     [provision]       provision: stopped by the zsh error above'
+      The stderr should include 'FAIL     [provision]                  provision: stopped by the zsh error above'
       The stdout should include 'run: 0 changed · 0 ok · 1 failed'
       The stdout should not include '[defaults]'
     End

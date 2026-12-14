@@ -303,9 +303,9 @@ esac' > $WORK/scutil
       use all-set.env
       When call run_stage
       The status should equal 0
-      The line 2 of stdout should equal "10:41:02  OK       [inputs]          COMPUTER_NAME: already set to 'BaconAir' — skipping"
-      The line 3 of stdout should equal "10:41:02  OK       [inputs]          GIT_AUTHOR_NAME: already set to 'Bacon' — skipping"
-      The line 4 of stdout should equal "10:41:02  OK       [inputs]          GIT_AUTHOR_EMAIL: already set to '12345+bacon@users.noreply.github.com' — skipping"
+      The line 2 of stdout should equal "10:41:02  OK       [inputs]                     COMPUTER_NAME: already set to 'BaconAir' — skipping"
+      The line 3 of stdout should equal "10:41:02  OK       [inputs]                     GIT_AUTHOR_NAME: already set to 'Bacon' — skipping"
+      The line 4 of stdout should equal "10:41:02  OK       [inputs]                     GIT_AUTHOR_EMAIL: already set to '12345+bacon@users.noreply.github.com' — skipping"
       The lines of stdout should equal 8
       The stdout should not include 'ACTION'
       The value "$INPUTS[GIT_AUTHOR_EMAIL]" should equal '12345+bacon@users.noreply.github.com'
@@ -324,9 +324,9 @@ esac' > $WORK/scutil
       CHECK_MODE=1
       When call run_stage
       The status should equal 0
-      The line 2 of stdout should include 'OK       [inputs]          COMPUTER_NAME'
-      The line 3 of stdout should equal '10:41:02  DIFF     [inputs]          GIT_AUTHOR_NAME: empty in .env — would change'
-      The line 4 of stdout should equal '10:41:02  DIFF     [inputs]          GIT_AUTHOR_EMAIL: empty in .env — would change'
+      The line 2 of stdout should include 'OK       [inputs]                     COMPUTER_NAME'
+      The line 3 of stdout should equal '10:41:02  DIFF     [inputs]                     GIT_AUTHOR_NAME: empty in .env — would change'
+      The line 4 of stdout should equal '10:41:02  DIFF     [inputs]                     GIT_AUTHOR_EMAIL: empty in .env — would change'
       The stdout should not include 'ACTION'
       The contents of file "$TREE/.env" should equal "$(<$FIXTURES/empty-values.env)"
     End
@@ -345,7 +345,7 @@ esac' > $WORK/scutil
       use empty-values.env
       When call run_stage
       The status should equal 2
-      The line 2 of stdout should equal "10:41:02  ACTION   [inputs]          add GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL to $TREE/.env, then re-run."
+      The line 2 of stdout should equal "10:41:02  ACTION   [inputs]                     add GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL to $TREE/.env, then re-run."
       The lines of stdout should equal 3
       The contents of file "$TREE/.env" should equal "$(<$FIXTURES/empty-values.env)"
     End
@@ -355,7 +355,7 @@ esac' > $WORK/scutil
       CHECK_MODE=1
       When call run_stage
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  WARN     [inputs]          EDITOR: not a known key, ignored — the known keys are in .env.example'
+      The line 2 of stdout should equal '10:41:02  WARN     [inputs]                     EDITOR: not a known key, ignored — the known keys are in .env.example'
       The stdout should include 'GIT_AUTHOR_NAME: missing from .env — would change'
       The value "${+INPUTS[EDITOR]}" should equal 0
     End
@@ -364,7 +364,7 @@ esac' > $WORK/scutil
       use malformed.env
       When call run_stage
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [inputs]          .env: line 3 is not KEY=value (got 'GIT_AUTHOR_NAME 'Bacon'') — fix it in $TREE/.env, then re-run"
+      The stderr should equal "10:41:02  FAIL     [inputs]                     .env: line 3 is not KEY=value (got 'GIT_AUTHOR_NAME 'Bacon'') — fix it in $TREE/.env, then re-run"
       The stdout should not include 'ACTION'
     End
 
@@ -372,7 +372,7 @@ esac' > $WORK/scutil
       print -r -- $'COMPUTER_NAME=BaconAir\nGIT_AUTHOR_NAME=Bacon\nGIT_AUTHOR_EMAIL=bacon@gmail.com' > $TREE/.env
       When call run_stage
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [inputs]          GIT_AUTHOR_EMAIL: 'bacon@gmail.com' is not a GitHub no-reply address (ID+USERNAME@users.noreply.github.com) — fix it in $TREE/.env, then re-run"
+      The stderr should equal "10:41:02  FAIL     [inputs]                     GIT_AUTHOR_EMAIL: 'bacon@gmail.com' is not a GitHub no-reply address (ID+USERNAME@users.noreply.github.com) — fix it in $TREE/.env, then re-run"
       The stdout should not include 'ACTION'
       The contents of file "$TREE/.env" should equal $'COMPUTER_NAME=BaconAir\nGIT_AUTHOR_NAME=Bacon\nGIT_AUTHOR_EMAIL=bacon@gmail.com'
     End
@@ -391,10 +391,10 @@ esac' > $WORK/scutil
         use all-set.env
         When call run_stage
         The status should equal 0
-        The line 5 of stdout should equal "10:41:02  OK       [inputs]          Computer name: already set to 'BaconAir' — skipping"
-        The line 6 of stdout should equal "10:41:02  OK       [inputs]          Local hostname: already set to 'BaconAir' — skipping"
-        The line 7 of stdout should equal "10:41:02  OK       [inputs]          Hostname: already set to 'BaconAir' — skipping"
-        The line 8 of stdout should equal '10:41:02  ■        [inputs]          finish — 0 changed · 6 ok · 0 failed'
+        The line 5 of stdout should equal "10:41:02  OK       [inputs]                     Computer name: already set to 'BaconAir' — skipping"
+        The line 6 of stdout should equal "10:41:02  OK       [inputs]                     Local hostname: already set to 'BaconAir' — skipping"
+        The line 7 of stdout should equal "10:41:02  OK       [inputs]                     Hostname: already set to 'BaconAir' — skipping"
+        The line 8 of stdout should equal '10:41:02  ■        [inputs]                     finish — 0 changed · 6 ok · 0 failed'
         The value "$(set_calls)" should equal 0
         The path "$WORK/sudo-stub/calls" should not be exist
       End
@@ -404,9 +404,9 @@ esac' > $WORK/scutil
         mac_names 'Bacon’s MacBook Pro' 'Bacons-MacBook-Pro'
         When call run_stage
         The status should equal 0
-        The line 5 of stdout should equal "10:41:02  CHANGED  [inputs]          Computer name: set to 'Bacon's MacBook Pro' — verified"
-        The line 6 of stdout should equal "10:41:02  OK       [inputs]          Local hostname: already set to 'Bacons-MacBook-Pro' — skipping"
-        The line 7 of stdout should equal "10:41:02  CHANGED  [inputs]          Hostname: set to 'Bacons-MacBook-Pro' — verified"
+        The line 5 of stdout should equal "10:41:02  CHANGED  [inputs]                     Computer name: set to 'Bacon's MacBook Pro' — verified"
+        The line 6 of stdout should equal "10:41:02  OK       [inputs]                     Local hostname: already set to 'Bacons-MacBook-Pro' — skipping"
+        The line 7 of stdout should equal "10:41:02  CHANGED  [inputs]                     Hostname: set to 'Bacons-MacBook-Pro' — verified"
         The value "$(mac_name ComputerName)" should equal "Bacon's MacBook Pro"
         The value "$(mac_name HostName)" should equal 'Bacons-MacBook-Pro'
       End
@@ -430,7 +430,7 @@ esac' > $WORK/scutil
         When call run_stage
         The status should equal 1
         The stdout should not include 'ACTION'
-        The line 1 of stderr should equal '10:41:02  FAIL     [inputs]          Computer name: sudo: a password is required — re-run; if it fails again, shorten or simplify COMPUTER_NAME in .env'
+        The line 1 of stderr should equal '10:41:02  FAIL     [inputs]                     Computer name: sudo: a password is required — re-run; if it fails again, shorten or simplify COMPUTER_NAME in .env'
         The lines of stderr should equal 3
         The value "$(mac_name ComputerName)" should equal 'Old'
       End
@@ -442,7 +442,7 @@ esac' > $WORK/scutil
         When call run_stage
         The status should equal 1
         The stdout should not include 'CHANGED'
-        The stderr should equal "10:41:02  FAIL     [inputs]          Hostname: expected set to 'BaconAir', found not set — re-run; if it fails again, shorten or simplify COMPUTER_NAME in .env"
+        The stderr should equal "10:41:02  FAIL     [inputs]                     Hostname: expected set to 'BaconAir', found not set — re-run; if it fails again, shorten or simplify COMPUTER_NAME in .env"
       End
 
       It 'output nobody recognizes: one FAIL quoting it per name, scutil --set never called'
@@ -450,9 +450,9 @@ esac' > $WORK/scutil
         : > $WORK/garbled
         When call run_stage
         The status should equal 1
-        The line 1 of stderr should equal "10:41:02  FAIL     [inputs]          Computer name: could not read the name (got 'SCDynamicStore: no connection') — run $WORK/scutil --get ComputerName and check what it prints"
+        The line 1 of stderr should equal "10:41:02  FAIL     [inputs]                     Computer name: could not read the name (got 'SCDynamicStore: no connection') — run $WORK/scutil --get ComputerName and check what it prints"
         The lines of stderr should equal 3
-        The line 5 of stdout should equal '10:41:02  ■        [inputs]          finish — 0 changed · 3 ok · 3 failed'
+        The line 5 of stdout should equal '10:41:02  ■        [inputs]                     finish — 0 changed · 3 ok · 3 failed'
         The value "$(set_calls)" should equal 0
       End
 
@@ -462,9 +462,9 @@ esac' > $WORK/scutil
         CHECK_MODE=1
         When call run_stage
         The status should equal 0
-        The line 5 of stdout should equal "10:41:02  DIFF     [inputs]          Computer name: set to 'Bacon’s MacBook Pro' — would change"
-        The line 6 of stdout should equal "10:41:02  OK       [inputs]          Local hostname: already set to 'BaconAir' — skipping"
-        The line 7 of stdout should equal '10:41:02  DIFF     [inputs]          Hostname: not set — would change'
+        The line 5 of stdout should equal "10:41:02  DIFF     [inputs]                     Computer name: set to 'Bacon’s MacBook Pro' — would change"
+        The line 6 of stdout should equal "10:41:02  OK       [inputs]                     Local hostname: already set to 'BaconAir' — skipping"
+        The line 7 of stdout should equal '10:41:02  DIFF     [inputs]                     Hostname: not set — would change'
         The value "$(set_calls)" should equal 0
         The path "$WORK/sudo-stub/calls" should not be exist
       End
@@ -473,9 +473,9 @@ esac' > $WORK/scutil
         CHECK_MODE=1
         When call run_stage
         The status should equal 0
-        The line 5 of stdout should equal '10:41:02  NOTE     [inputs]          Computer name: checked once COMPUTER_NAME is set in .env'
-        The line 6 of stdout should equal '10:41:02  NOTE     [inputs]          Local hostname: checked once COMPUTER_NAME is set in .env'
-        The line 7 of stdout should equal '10:41:02  NOTE     [inputs]          Hostname: checked once COMPUTER_NAME is set in .env'
+        The line 5 of stdout should equal '10:41:02  NOTE     [inputs]                     Computer name: checked once COMPUTER_NAME is set in .env'
+        The line 6 of stdout should equal '10:41:02  NOTE     [inputs]                     Local hostname: checked once COMPUTER_NAME is set in .env'
+        The line 7 of stdout should equal '10:41:02  NOTE     [inputs]                     Hostname: checked once COMPUTER_NAME is set in .env'
         The path "$WORK/scutil-calls" should not be exist
       End
 
@@ -490,10 +490,10 @@ esac' > $WORK/scutil
         }
         When call rename_twice
         The status should equal 0
-        The line 5 of stdout should equal "10:41:02  CHANGED  [inputs]          Computer name: set to 'Mac  mini' — verified"
-        The line 6 of stdout should equal "10:41:02  CHANGED  [inputs]          Local hostname: set to 'Mac--mini' — verified"
-        The line 7 of stdout should equal "10:41:02  CHANGED  [inputs]          Hostname: set to 'Mac--mini' — verified"
-        The line 16 of stdout should equal '10:41:02  ■        [inputs]          finish — 0 changed · 6 ok · 0 failed'
+        The line 5 of stdout should equal "10:41:02  CHANGED  [inputs]                     Computer name: set to 'Mac  mini' — verified"
+        The line 6 of stdout should equal "10:41:02  CHANGED  [inputs]                     Local hostname: set to 'Mac--mini' — verified"
+        The line 7 of stdout should equal "10:41:02  CHANGED  [inputs]                     Hostname: set to 'Mac--mini' — verified"
+        The line 16 of stdout should equal '10:41:02  ■        [inputs]                     finish — 0 changed · 6 ok · 0 failed'
       End
 
     End
@@ -508,7 +508,7 @@ esac' > $WORK/scutil
       When call converge GIT_AUTHOR_NAME "'Bacon' in .env" 'fix it' \
         _inputs_key_check _inputs_key_write _inputs_key_verify GIT_AUTHOR_NAME Bacon $TREE/.env
       The status should equal 1
-      The stderr should include 'FAIL     [provision]       GIT_AUTHOR_NAME:'
+      The stderr should include 'FAIL     [provision]                  GIT_AUTHOR_NAME:'
       The contents of file "$TREE/.env" should equal "$(<$FIXTURES/empty-values.env)"
     End
 
@@ -564,17 +564,17 @@ mod_inputs_run; print -r -- rc=\$?"
 
     It 'no .env: asks for every key in .env.example order, then writes and verifies each'
       When call pty_run "Bacon's MacBook Air" 'Bacon' "$EMAIL"
-      The line 1 of stdout should equal '10:41:02  ▶        [inputs]          start'
-      The line 2 of stdout should equal "10:41:02  ACTION   [inputs]          COMPUTER_NAME: type a name for this Mac, such as Bacon's MacBook Air, then press Enter."
-      The line 3 of stdout should equal '10:41:02  ACTION   [inputs]          GIT_AUTHOR_NAME: type your name as it should appear on git commits, then press Enter.'
-      The line 4 of stdout should equal '10:41:02  ACTION   [inputs]          GIT_AUTHOR_EMAIL: type your GitHub no-reply address, ID+USERNAME@users.noreply.github.com, then press Enter.'
-      The line 5 of stdout should equal '10:41:02  CHANGED  [inputs]          COMPUTER_NAME: written to .env — verified'
-      The line 6 of stdout should equal '10:41:02  CHANGED  [inputs]          GIT_AUTHOR_NAME: written to .env — verified'
-      The line 7 of stdout should equal '10:41:02  CHANGED  [inputs]          GIT_AUTHOR_EMAIL: written to .env — verified'
-      The line 8 of stdout should equal "10:41:02  CHANGED  [inputs]          Computer name: set to 'Bacon's MacBook Air' — verified"
-      The line 9 of stdout should equal "10:41:02  CHANGED  [inputs]          Local hostname: set to 'Bacons-MacBook-Air' — verified"
-      The line 10 of stdout should equal "10:41:02  CHANGED  [inputs]          Hostname: set to 'Bacons-MacBook-Air' — verified"
-      The line 11 of stdout should equal '10:41:02  ■        [inputs]          finish — 6 changed · 0 ok · 0 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [inputs]                     start'
+      The line 2 of stdout should equal "10:41:02  ACTION   [inputs]                     COMPUTER_NAME: type a name for this Mac, such as Bacon's MacBook Air, then press Enter."
+      The line 3 of stdout should equal '10:41:02  ACTION   [inputs]                     GIT_AUTHOR_NAME: type your name as it should appear on git commits, then press Enter.'
+      The line 4 of stdout should equal '10:41:02  ACTION   [inputs]                     GIT_AUTHOR_EMAIL: type your GitHub no-reply address, ID+USERNAME@users.noreply.github.com, then press Enter.'
+      The line 5 of stdout should equal '10:41:02  CHANGED  [inputs]                     COMPUTER_NAME: written to .env — verified'
+      The line 6 of stdout should equal '10:41:02  CHANGED  [inputs]                     GIT_AUTHOR_NAME: written to .env — verified'
+      The line 7 of stdout should equal '10:41:02  CHANGED  [inputs]                     GIT_AUTHOR_EMAIL: written to .env — verified'
+      The line 8 of stdout should equal "10:41:02  CHANGED  [inputs]                     Computer name: set to 'Bacon's MacBook Air' — verified"
+      The line 9 of stdout should equal "10:41:02  CHANGED  [inputs]                     Local hostname: set to 'Bacons-MacBook-Air' — verified"
+      The line 10 of stdout should equal "10:41:02  CHANGED  [inputs]                     Hostname: set to 'Bacons-MacBook-Air' — verified"
+      The line 11 of stdout should equal '10:41:02  ■        [inputs]                     finish — 6 changed · 0 ok · 0 failed'
       The line 12 of stdout should equal 'rc=0'
       The contents of file "$TREE/.env" should equal $'COMPUTER_NAME=\'Bacon\'s MacBook Air\'\nGIT_AUTHOR_NAME=\'Bacon\'\nGIT_AUTHOR_EMAIL=\''"$EMAIL"\'
       The path "$TREE/.env.tmp" should not be exist
@@ -583,27 +583,27 @@ mod_inputs_run; print -r -- rc=\$?"
     It 'empty values: asks only for those, keeps every other line, replaces in place'
       cp $FIXTURES/empty-values.env $TREE/.env
       When call pty_run 'Bacon' "$EMAIL"
-      The line 2 of stdout should include 'ACTION   [inputs]          GIT_AUTHOR_NAME:'
-      The line 3 of stdout should include 'ACTION   [inputs]          GIT_AUTHOR_EMAIL:'
-      The line 4 of stdout should equal "10:41:02  OK       [inputs]          COMPUTER_NAME: already set to 'BaconAir' — skipping"
-      The line 5 of stdout should include 'CHANGED  [inputs]          GIT_AUTHOR_NAME'
-      The line 6 of stdout should include 'CHANGED  [inputs]          GIT_AUTHOR_EMAIL'
+      The line 2 of stdout should include 'ACTION   [inputs]                     GIT_AUTHOR_NAME:'
+      The line 3 of stdout should include 'ACTION   [inputs]                     GIT_AUTHOR_EMAIL:'
+      The line 4 of stdout should equal "10:41:02  OK       [inputs]                     COMPUTER_NAME: already set to 'BaconAir' — skipping"
+      The line 5 of stdout should include 'CHANGED  [inputs]                     GIT_AUTHOR_NAME'
+      The line 6 of stdout should include 'CHANGED  [inputs]                     GIT_AUTHOR_EMAIL'
       The contents of file "$TREE/.env" should equal $'# Constructed fixture: every key present, two of them empty.\nCOMPUTER_NAME=BaconAir\nGIT_AUTHOR_NAME=\'Bacon\'\nGIT_AUTHOR_EMAIL=\''"$EMAIL"\'
     End
 
     It 'refuses a computer name with no hostname characters, then asks again'
       print -r -- $'GIT_AUTHOR_NAME=Bacon\nGIT_AUTHOR_EMAIL='"$EMAIL" > $TREE/.env
       When call pty_run '!!!' 'BaconAir'
-      The line 3 of stdout should equal '10:41:02  WARN     [inputs]          COMPUTER_NAME: a name with no letters or digits, so no hostname can be made from it — type it again'
-      The line 4 of stdout should include 'CHANGED  [inputs]          COMPUTER_NAME'
+      The line 3 of stdout should equal '10:41:02  WARN     [inputs]                     COMPUTER_NAME: a name with no letters or digits, so no hostname can be made from it — type it again'
+      The line 4 of stdout should include 'CHANGED  [inputs]                     COMPUTER_NAME'
       The stdout should include 'rc=0'
     End
 
     It 'refuses an email that is not a no-reply address, then asks again'
       print -r -- $'COMPUTER_NAME=BaconAir\nGIT_AUTHOR_NAME=Bacon' > $TREE/.env
       When call pty_run 'bacon@gmail.com' "$EMAIL"
-      The line 3 of stdout should equal '10:41:02  WARN     [inputs]          GIT_AUTHOR_EMAIL: not a GitHub no-reply address (ID+USERNAME@users.noreply.github.com) — type it again'
-      The line 6 of stdout should include 'CHANGED  [inputs]          GIT_AUTHOR_EMAIL'
+      The line 3 of stdout should equal '10:41:02  WARN     [inputs]                     GIT_AUTHOR_EMAIL: not a GitHub no-reply address (ID+USERNAME@users.noreply.github.com) — type it again'
+      The line 6 of stdout should include 'CHANGED  [inputs]                     GIT_AUTHOR_EMAIL'
       The contents of file "$TREE/.env" should equal $'COMPUTER_NAME=BaconAir\nGIT_AUTHOR_NAME=Bacon\nGIT_AUTHOR_EMAIL=\''"$EMAIL"\'
     End
 

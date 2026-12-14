@@ -82,7 +82,7 @@ Describe 'scripts/check'
       When call check_syntax $TREE
       The status should equal 0
       The lines of stdout should equal 5
-      The line 1 of stdout should end with '  OK       [provision]       bootstrap.zsh: zsh -n passed'
+      The line 1 of stdout should end with '  OK       [provision]                  bootstrap.zsh: zsh -n passed'
       The stderr should equal ''
     End
 
@@ -92,7 +92,7 @@ Describe 'scripts/check'
       The status should equal 1
       The lines of stdout should equal 5
       The lines of stderr should equal 1
-      The stderr should include '  FAIL     [provision]       lib/broken.zsh: zsh -n failed (lib/broken.zsh:3: parse error'
+      The stderr should include '  FAIL     [provision]                  lib/broken.zsh: zsh -n failed (lib/broken.zsh:3: parse error'
       The stderr should end with ' — fix the syntax error, then run scripts/check again'
     End
 
@@ -127,7 +127,7 @@ Describe 'scripts/check'
       When call check_tests $TREE
       The status should equal 0
       The line 1 of stdout should equal "runner ran in $TREE"
-      The line 2 of stdout should end with '  OK       [provision]       test suite: ShellSpec passed'
+      The line 2 of stdout should end with '  OK       [provision]                  test suite: ShellSpec passed'
       The stderr should equal ''
     End
 
@@ -136,7 +136,7 @@ Describe 'scripts/check'
       When call check_tests $TREE
       The status should equal 101
       The stdout should equal "runner ran in $TREE"
-      The stderr should include '  FAIL     [provision]       test suite: ShellSpec exited 101; its report above names the failures'
+      The stderr should include '  FAIL     [provision]                  test suite: ShellSpec exited 101; its report above names the failures'
     End
 
     It 'fails when the vendored runner is missing'
@@ -151,8 +151,8 @@ Describe 'scripts/check'
     It 'passes when both steps pass, under the check module'
       When call check_main $TREE
       The status should equal 0
-      The line 1 of stdout should end with '[check]           start'
-      The stdout should include '[check]           finish — 0 changed · 6 ok · 0 failed'
+      The line 1 of stdout should end with '[check]                      start'
+      The stdout should include '[check]                      finish — 0 changed · 6 ok · 0 failed'
       The stderr should equal ''
     End
 

@@ -40,7 +40,7 @@ _bootstrap_log() {
   strftime -s now '%H:%M:%S' $EPOCHSECONDS
   # idiom: ${(r:7:)1} right-pads $1 with spaces to 7 columns.
   # The [bootstrap] column is padded by hand to match lib/log.zsh.
-  local line="$now  ${(r:7:)1}  [bootstrap]       $2: $3"
+  local line="$now  ${(r:7:)1}  [bootstrap]                  $2: $3"
   # idiom: [[ -t $fd ]] is true when that file descripter is a terminal.
   # No color into pipes or files.
   if [[ -n $sgr && -t $fd && -z ${NO_COLOR:-} ]]; then
