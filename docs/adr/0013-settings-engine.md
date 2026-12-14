@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted. Partly superseded by ADR-0014: the module column (§5, last sentence), the restart map's entries and order (§6), how a home path shows (§2, §3), and the evidence record (§8, and the consequence on the M4 observation). |
+| **Status** | Accepted. Partly superseded by ADR-0014: the module column (§5, last sentence), the restart map's entries and order (§6), how a home path shows (§2, §3), and the evidence record (§8, and the consequence on the M4 observation). Partly superseded by ADR-0015: a key stored with another type (§3, "Another type", and "or any other wording" under "Type"). |
 | **Date** | 2026-12-11 |
 | **Deciders** | Tech lead (converge option, comparison, restarts), PO (evidence record) |
 | **Related** | Sprint 8 decisions D2, D3, D4, D6; issue 92 decisions 2 to 5; spike S-7; DEC-22, DEC-23, DEC-25; FR-10.1–FR-10.3, FR-14, FR-15.1, FR-15.6, FR-16.1, §8.4, §8.5, M3, M4, NFR-4; CR-18, CR-32; ADR-0004, ADR-0006, ADR-0009 |
@@ -161,3 +161,4 @@ Apple's tools run by full path, so no other `defaults`, `killall` or `pgrep` on 
 | 1.1 | 2026-12-12 | §2: the value column matches §8.5's excerpt. §5: the manifest is checked before the folder. Consequences: converge's usage text names both options (issue 94). |
 | 1.2 | 2026-12-12 | §6: `pgrep` limited to the user's processes, the timeout phrase, and how the module tells a changed intent (issue 95, decisions 1 to 3). |
 | 1.3 | 2026-12-13 | Status only: names the parts ADR-0014 supersedes (sprint 9, D1, D3, D5 and D4 revised; CR-33, CR-34; issue 109). The decision text is unchanged. |
+| 1.4 | 2026-12-13 | Status only: names the parts ADR-0015 supersedes (issue 116; CR-36). The decision text is unchanged. |

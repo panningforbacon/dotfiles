@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Requirements** | `docs/prd.md` v1.10 (change requests CR-1 to CR-35 merged; CR-3 withdrawn) |
+| **Requirements** | `docs/prd.md` v1.11 (change requests CR-1 to CR-36 merged; CR-3 withdrawn) |
 | **Decisions** | Reasoning for every choice below is in `docs/adr/`. Index in §10. |
 
 ## 1. Overview
@@ -32,7 +32,7 @@ dotfiles/
 │   ├── preflight.zsh
 │   ├── inputs.zsh
 │   ├── identity.zsh           # SSH key, GitHub login and registration, git identity (ADR-0012)
-│   ├── defaults.zsh           # macOS settings: compact lines, process restarts, logout notices (ADR-0006, ADR-0013, ADR-0014)
+│   ├── defaults.zsh           # macOS settings: compact lines, type warnings, process restarts, logout notices (ADR-0006, ADR-0013, ADR-0014, ADR-0015)
 │   └── …
 ├── Brewfile                   # package manifest; setup notes and the iCloud reminder as comments (ADR-0005)
 ├── macos/
@@ -65,9 +65,9 @@ dotfiles/
 │   ├── prd-v1.8-change-requests.md
 │   ├── prd-v1.9-change-requests.md
 │   ├── prd-v1.10-change-requests.md
+│   ├── prd-v1.11-change-requests.md
 │   ├── architecture.md
 │   ├── release-plan.md
-│   ├── m4-evidence.md         # retired by CR-34 and ADR-0014; nothing fills it, and it goes with the read-back remedy
 │   ├── working-agreements.md
 │   ├── adr/
 │   ├── backlog/
@@ -131,7 +131,7 @@ Arguments after the command are passed through, for example `… bootstrap.zsh)"
 | 5 | Runtimes | `runtimes` | FR-7, FR-12, CR-28, ADR-0011 | No |
 | 6 | Dotfiles | `dotfiles` | FR-8, CR-14 | No |
 | 7 | Identity | `identity` | FR-9, CR-29, CR-30, ADR-0012 | GitHub login, or a scope refresh; SSH passphrase (first run) |
-| 8 | macOS settings | `defaults` | FR-10, CR-12, CR-16, CR-32, CR-33, ADR-0006, ADR-0013, ADR-0014 | No |
+| 8 | macOS settings | `defaults` | FR-10, CR-12, CR-16, CR-32, CR-33, CR-36, ADR-0006, ADR-0013, ADR-0014, ADR-0015 | No |
 | 9 | Summary | *(provision)* | FR-10.3, FR-13, FR-15.3, ADR-0014 | No |
 
 Any stage returning 1 or 2 ends the run. The summary still prints (FR-15.3).
@@ -208,7 +208,7 @@ Five documented exceptions keep the same contract but change the output:
 - **Homebrew** (CR-10, ADR-0005): the whole Brewfile is one item. Check is `brew bundle check`; apply is `brew bundle`, run with `--passthrough` so its output reaches the terminal unmodified; verify is `brew bundle check` again. `brew bundle check` updates Homebrew and its package data first, as `brew bundle` does. A normal run lets it, so the check sees new releases; `--check` sets `HOMEBREW_NO_AUTO_UPDATE=1`, so its `DIFF` can miss a release Homebrew has not fetched yet. Every `brew bundle` command runs with `HOMEBREW_BUNDLE_INSTALL_CLEANUP`, `HOMEBREW_BUNDLE_FORCE_INSTALL_CLEANUP` and `HOMEBREW_BUNDLE_NO_UPGRADE` cleared (FR-14.2, CR-11).
 - **mise** (CR-28, ADR-0011): the whole mise config is one item. Check is `mise install --dry-run-code`, with `mise upgrade --dry-run-code` added under `--upgrade`; apply is `mise install`, then `mise upgrade --no-prune` under `--upgrade`, run with `--passthrough` so mise's output reaches the terminal unmodified; verify is the check again. Every mise call runs from `/`, with `MISE_GLOBAL_CONFIG_FILE` set to the repo's mise config, `MISE_YES=1` and `MISE_UPGRADE_AUTO_PRUNE=false`. A run therefore reads only the repo's config, never waits for an answer from mise, and never removes a runtime version.
 - **Identity** (CR-30, ADR-0012): the GitHub login and the SSH key are items whose apply runs with `--passthrough`, after one `ACTION` line that says what will be asked. The output of `gh auth login` or `gh auth refresh`, and the passphrase prompts of `ssh-keygen` and `ssh-add`, reach the terminal unmodified. Each manual stop is one item. The key registrations, the identity file and every check stay captured.
-- **macOS settings** (§8.5 compact form, ADR-0006, ADR-0013): one dot-padded line per intent, with current and desired values. Each intent runs through `converge --format`: the `defaults` module's formatter writes the compact message, and `converge` logs it and keeps the status (`OK`, `CHANGED`, `DIFF` or `FAIL`), the stream and the counters. The process restarts after the areas, one per domain in the module's restart map, are ordinary items under `[defaults]` (ADR-0014).
+- **macOS settings** (§8.5 compact form, ADR-0006, ADR-0013): one dot-padded line per intent, with current and desired values. Each intent runs through `converge --format`: the `defaults` module's formatter writes the compact message, and `converge` logs it and keeps the status (`OK`, `CHANGED`, `DIFF` or `FAIL`), the stream and the counters. The process restarts after the areas, one per domain in the module's restart map, are ordinary items under `[defaults]` (ADR-0014). An intent with a key stored with another type than its line declares never reaches `converge`: the module logs one `WARN` line in the compact form and writes nothing, in check mode too (ADR-0015).
 - **Manual stops**: `lib/prompt.zsh` offers `ask <subject> <message> <validator>` (print `ACTION`, read one typed line into `$REPLY`, and ask again after a `WARN` when the answer is empty or the validator refuses it; return 2 without reading when stdin is not a terminal; ADR-0010), `wait_for_user <message>` (print `ACTION`, wait for Enter) and `bail <message>` (print `ACTION`, return 2). In `--check` mode, stops are reported as `DIFF` and never wait.
 
 **Preflight refusals** (FR-2.1, FR-2.2) are outside this contract: they are not managed items, because there is nothing to apply, and not manual stops, because the run cannot continue. The `preflight` module calls `log` directly: `OK` or `WARN` when a check passes, `FAIL` plus return 2 when it refuses, in `--check` mode too. A refusal never becomes `ACTION` or `DIFF`.
@@ -281,8 +281,9 @@ Preflight asks for the admin password once (`sudo -v`). A background loop refres
 | 0010 | Per-machine inputs: the `.env` format and the prompt | Accepted |
 | 0011 | Runtimes through mise | Accepted |
 | 0012 | Identity stage: SSH key, GitHub login and git identity | Accepted |
-| 0013 | The settings engine, restarts and M4 evidence | Accepted; partly superseded by ADR-0014 |
+| 0013 | The settings engine, restarts and M4 evidence | Accepted; partly superseded by ADR-0014 and ADR-0015 |
 | 0014 | Settings display, logout notices, restarts and the end of M4 evidence | Accepted |
+| 0015 | A key stored with another type is left alone | Accepted |
 
 ## 11. Charter decision log
 
@@ -492,3 +493,4 @@ Example of a function body:
 | 1.13 | 2026-12-09 | Requirements now PRD v1.8. §2: v1.8 change-request file and `modules/identity.zsh`. §4: the identity row cites CR-29, CR-30 and ADR-0012; the SSH passphrase stop is typed three times and the count stays six (spike S-8). §6: the identity stage joins the documented exceptions. §7: the identity tools' output joins the third exception. §8: the GitHub CLI's login token. §10: ADR-0012 added (sprint 7, issue 80). |
 | 1.14 | 2026-12-11 | Requirements now PRD v1.9. §2: v1.9 change-request file, `modules/defaults.zsh` and `docs/m4-evidence.md`. §4: the settings row cites CR-32, ADR-0006 and ADR-0013. §6: `converge --format` and its misuse rule; in the settings exception, the module's formatter writes the message and `converge` logs it. §10: ADR-0013 added (sprint 8, issue 92). |
 | 1.15 | 2026-12-13 | Requirements now PRD v1.10. §2: v1.10 change-request file; `defaults.zsh` cites ADR-0014; `m4-evidence.md` marked retired. §4: the settings and summary rows cite ADR-0014; the summary gains the logout notice; its lines use the 27-wide module column. §5: `DEFAULTS_LOGOUT`. §6: `CHANGED` confirms the desired state, and for a setting not its effect; the settings exception names the restart map. §7: the module column is 27 wide. §10: ADR-0014 added; ADR-0013 partly superseded (sprint 9, issue 109). |
+| 1.16 | 2026-12-13 | Requirements now PRD v1.11. §2: v1.11 change-request file; `defaults.zsh` cites ADR-0015; `m4-evidence.md` removed, as #117 deleted it. §4: the settings row cites CR-36 and ADR-0015. §6: the settings exception names the type warning. §10: ADR-0015 added; ADR-0013 partly superseded by it too (sprint 9, issue 116). |
