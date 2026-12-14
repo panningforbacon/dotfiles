@@ -40,7 +40,7 @@
 
 ### 3. A home folder shows as `~` in the compact line
 
-- In the compact line, a value that starts with the home folder at a whole path component shows that part as `~`, as `${(D)}` does. `bin/provision` already uses that rule for the checkout path.
+- In the compact line, a value that starts with the home folder at a whole path component shows that part as `~`, as `${(D)}` does, but without the shell quoting `${(D)}` adds: `(unset)` stays `(unset)`, not `\(unset\)`. `bin/provision` already uses that rule for the checkout path.
 - The rule covers every value the line shows: the current value, the desired value, and the value after `read-back:` on a `FAIL`.
 - **Display only.** Comparison and writing use the expanded value (ADR-0006, ADR-0013 §3).
 - **Widths.** The value column's width (ADR-0013 §2) is measured on the text as shown, so the arrows still align.
@@ -85,3 +85,4 @@
 | --- | --- | --- |
 | 1.0 | 2026-12-13 | Accepted (sprint 9, issue 109; D1, D3, D5; D2 and D4 revised; CR-33 to CR-35). |
 | 1.1 | 2026-12-13 | §5: records the read-back remedy this ADR left to issue 116 (decision 2). Consequences: corrects an error: #117 already deleted `docs/m4-evidence.md`, which the text said stayed until issue 116. |
+| 1.2 | 2026-12-13 | §3: corrects an error: `${(D)}` also shell-quotes its result, so the rule is its prefix replacement without the quoting (issue 114, decision 2). |
