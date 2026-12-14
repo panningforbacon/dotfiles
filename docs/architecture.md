@@ -136,7 +136,7 @@ Arguments after the command are passed through, for example `… bootstrap.zsh)"
 
 Any stage returning 1 or 2 ends the run. The summary still prints (FR-15.3).
 
-**Root before Homebrew.** Homebrew resets the sudo ticket on every `brew` command except fast-path ones such as `shellenv`, and the Homebrew installer ends by running `brew` (ADR-0008, spike S-2). Every stage that needs root therefore runs before the first `brew` command that is not a fast-path one, which on a fresh run is the Homebrew install. A root stage placed after it prompts for the password again and adds a manual stop (M2).
+**Root before Homebrew.** Homebrew resets the sudo ticket on purpose (ADR-0008, spike S-2). Up to release 7.0.7 it did so at the start of every `brew` command except fast-path ones such as `shellenv`. From 7.0.8 it does so once per `brew` process, when that process first needs root, such as for a `pkg` cask's installer (rechecked on 7.0.21, issue 128). On a fresh run `brew bundle` installs `microsoft-office`, a `pkg` cask, so the ticket is gone after the `brew` stage in either case. Every stage that needs root therefore runs before the `brew` stage. A root stage placed after it prompts for the password again and adds a manual stop (M2).
 
 The summary is logged under the module name `summary`:
 
@@ -264,7 +264,7 @@ log_color_on <fd>                      # 0 when lines on fd are colored; prints 
 
 ## 9. Privileges
 
-Preflight asks for the admin password once (`sudo -v`). A background loop refreshes the sudo ticket about every 60 seconds and stops when the run ends. The ticket lasts until the first `brew` command that is not a fast-path one, because Homebrew resets it (§4, "Root before Homebrew"). After that, our code never asks for the password; a package installer that needs root makes Homebrew ask (FR-2.3). Only commands that need root use `sudo`; the program itself never runs as root, because Homebrew refuses to. Details and rejected alternatives: ADR-0008.
+Preflight asks for the admin password once (`sudo -v`). A background loop refreshes the sudo ticket about every 60 seconds and stops when the run ends. The ticket lasts until Homebrew resets it, which on a fresh run happens during the `brew` stage (§4, "Root before Homebrew"). After that, our code never asks for the password; a package installer that needs root makes Homebrew ask (FR-2.3). Only commands that need root use `sudo`; the program itself never runs as root, because Homebrew refuses to. Details and rejected alternatives: ADR-0008.
 
 ## 10. ADR index
 
@@ -496,3 +496,4 @@ Example of a function body:
 | 1.15 | 2026-12-13 | Requirements now PRD v1.10. §2: v1.10 change-request file; `defaults.zsh` cites ADR-0014; `m4-evidence.md` marked retired. §4: the settings and summary rows cite ADR-0014; the summary gains the logout notice; its lines use the 27-wide module column. §5: `DEFAULTS_LOGOUT`. §6: `CHANGED` confirms the desired state, and for a setting not its effect; the settings exception names the restart map. §7: the module column is 27 wide. §10: ADR-0014 added; ADR-0013 partly superseded (sprint 9, issue 109). |
 | 1.16 | 2026-12-13 | Requirements now PRD v1.11. §2: v1.11 change-request file; `defaults.zsh` cites ADR-0015; `m4-evidence.md` removed, as #117 deleted it. §4: the settings row cites CR-36 and ADR-0015. §6: the settings exception names the type warning. §10: ADR-0015 added; ADR-0013 partly superseded by it too (sprint 9, issue 116). |
 | 1.17 | 2026-12-13 | §2 and §6: `wait_for_user` removed; it was never written. §6: the check-mode known gap, which the spec for the `defaults` module now cites (sprint 10, D1; issue #ISSUE_NO). |
+| 1.18 | 2026-12-13 | §4: "Root before Homebrew" gives Homebrew's sudo reset as of release 7.0.8, rechecked on 7.0.21. §9: the ticket lasts until that reset, during the `brew` stage. The rule and the six expected stops are unchanged (issue 128). |
