@@ -63,7 +63,7 @@ Describe 'lib/prompt.zsh'
       When call ask Count 'type a number.' no_such_fn
       The status should equal 1
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [inputs]          ask: 'no_such_fn' is not a function, for 'Count' — call ask subject message validator"
+      The stderr should equal "10:41:02  FAIL     [inputs]                     ask: 'no_such_fn' is not a function, for 'Count' — call ask subject message validator"
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
 
@@ -78,7 +78,7 @@ Describe 'lib/prompt.zsh'
       When call ask Count digits_only
       The status should equal 1
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [inputs]          ask: expected 3 arguments, got 2 — call ask subject message validator'
+      The stderr should equal '10:41:02  FAIL     [inputs]                     ask: expected 3 arguments, got 2 — call ask subject message validator'
     End
   End
 
@@ -86,7 +86,7 @@ Describe 'lib/prompt.zsh'
     It 'prints one ACTION line with the message alone and returns 2'
       When call bail 'add the missing keys to .env, then re-run.'
       The status should equal 2
-      The stdout should equal '10:41:02  ACTION   [inputs]          add the missing keys to .env, then re-run.'
+      The stdout should equal '10:41:02  ACTION   [inputs]                     add the missing keys to .env, then re-run.'
       The stderr should equal ''
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=0'
     End
@@ -95,7 +95,7 @@ Describe 'lib/prompt.zsh'
       When call bail one two
       The status should equal 1
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [inputs]          bail: expected 1 argument, got 2 — call bail message'
+      The stderr should equal '10:41:02  FAIL     [inputs]                     bail: expected 1 argument, got 2 — call bail message'
     End
   End
 
@@ -167,7 +167,7 @@ print -r -- "rc=$? reply=[$REPLY]"'
   Describe 'ask at a terminal'
     It 'a valid answer: one ACTION line, the answer in REPLY, returns 0'
       When call pty_ask "$ASK" '42'
-      The line 1 of stdout should equal '10:41:02  ACTION   [inputs]          Count: type a whole number, then press Enter.'
+      The line 1 of stdout should equal '10:41:02  ACTION   [inputs]                     Count: type a whole number, then press Enter.'
       The line 2 of stdout should equal 'rc=0 reply=[42]'
       The lines of stdout should equal 2
     End
@@ -184,7 +184,7 @@ print -r -- "rc=$? reply=[$REPLY]"'
     It 'an empty answer: one WARN, asked again without a second ACTION'
       When call pty_ask "$ASK" '' '42'
       The line 1 of stdout should include 'ACTION'
-      The line 2 of stdout should equal '10:41:02  WARN     [inputs]          Count: empty answer — type a value'
+      The line 2 of stdout should equal '10:41:02  WARN     [inputs]                     Count: empty answer — type a value'
       The line 3 of stdout should equal 'rc=0 reply=[42]'
       The lines of stdout should equal 3
     End
@@ -197,14 +197,14 @@ print -r -- "rc=$? reply=[$REPLY]"'
 
     It "a refused answer: one WARN with the validator's text, then asked again"
       When call pty_ask "$ASK" 'forty-two' '42'
-      The line 2 of stdout should equal '10:41:02  WARN     [inputs]          Count: not a whole number — type it again'
+      The line 2 of stdout should equal '10:41:02  WARN     [inputs]                     Count: not a whole number — type it again'
       The line 3 of stdout should equal 'rc=0 reply=[42]'
       The lines of stdout should equal 3
     End
 
     It 'end of input: one WARN, returns 2'
       When call pty_ask "$ASK" $'\C-d'
-      The line 2 of stdout should equal '10:41:02  WARN     [inputs]          Count: input ended before an answer'
+      The line 2 of stdout should equal '10:41:02  WARN     [inputs]                     Count: input ended before an answer'
       The line 3 of stdout should equal 'rc=2 reply=[]'
     End
 

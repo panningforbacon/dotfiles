@@ -23,7 +23,7 @@ Describe 'modules/dotfiles.zsh'
   STAMP='bak-20261209-104102'
   REMEDY='move aside what is in the way, then re-run'
   DSCL_FIXTURES="$SHELLSPEC_PROJECT_ROOT/tests/fixtures/dscl"
-  SHELL_OK='10:41:02  OK       [dotfiles]        login shell: /bin/zsh — as required'
+  SHELL_OK='10:41:02  OK       [dotfiles]                   login shell: /bin/zsh — as required'
 
   # The stand-in for dscl. It records every call and prints the stored
   # answer. If the file dscl-broken exists, it fails with no output.
@@ -82,11 +82,11 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
     It 'links every file, at any depth, and prints one CHANGED per file after the read-back (FR-8.2, CR-18)'
       When call mod_dotfiles_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [dotfiles]        start'
-      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        ~/.config/uv/uv.toml: linked — verified'
-      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]        ~/.zshrc: linked — verified'
+      The line 1 of stdout should equal '10:41:02  ▶        [dotfiles]                   start'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   ~/.config/uv/uv.toml: linked — verified'
+      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   ~/.zshrc: linked — verified'
       The line 4 of stdout should equal "$SHELL_OK"
-      The line 5 of stdout should equal '10:41:02  ■        [dotfiles]        finish — 2 changed · 1 ok · 0 failed'
+      The line 5 of stdout should equal '10:41:02  ■        [dotfiles]                   finish — 2 changed · 1 ok · 0 failed'
       The lines of stdout should equal 5
       The stderr should equal ''
     End
@@ -113,8 +113,8 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       ln -s $REPO/.zshrc $ZSHRC
       When call mod_dotfiles_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [dotfiles]        ~/.config/uv/uv.toml: already linked — skipping'
-      The line 3 of stdout should equal '10:41:02  OK       [dotfiles]        ~/.zshrc: already linked — skipping'
+      The line 2 of stdout should equal '10:41:02  OK       [dotfiles]                   ~/.config/uv/uv.toml: already linked — skipping'
+      The line 3 of stdout should equal '10:41:02  OK       [dotfiles]                   ~/.zshrc: already linked — skipping'
       The value "$(counts)" should equal 'ok=3 changed=0 would_change=0 failed=0'
     End
 
@@ -133,8 +133,8 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       print -r -- 'my own rc' > $ZSHRC
       When call mod_dotfiles_run
       The status should equal 0
-      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]        ~/.zshrc: linked — verified'
-      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]        ~/.zshrc: existing file backed up to ~/.zshrc.$STAMP"
+      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   ~/.zshrc: linked — verified'
+      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]                   ~/.zshrc: existing file backed up to ~/.zshrc.$STAMP"
       The lines of stdout should equal 6
       The value "$(kind_of $ZSHRC.$STAMP)" should equal 'file: my own rc'
       The value "$(kind_of $ZSHRC)" should equal "link -> $REPO/.zshrc"
@@ -145,8 +145,8 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       ln -s $WORK/other $ZSHRC
       When call mod_dotfiles_run
       The status should equal 0
-      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]        ~/.zshrc: linked — verified'
-      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]        ~/.zshrc: existing link backed up to ~/.zshrc.$STAMP"
+      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   ~/.zshrc: linked — verified'
+      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]                   ~/.zshrc: existing link backed up to ~/.zshrc.$STAMP"
       The value "$(kind_of $ZSHRC.$STAMP)" should equal "link -> $WORK/other"
       The value "$(kind_of $WORK/other)" should equal 'file: elsewhere'
     End
@@ -155,7 +155,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       ln -s $WORK/nowhere $ZSHRC
       When call mod_dotfiles_run
       The status should equal 0
-      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]        ~/.zshrc: existing link backed up to ~/.zshrc.$STAMP"
+      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]                   ~/.zshrc: existing link backed up to ~/.zshrc.$STAMP"
       The value "$(kind_of $ZSHRC.$STAMP)" should equal "link -> $WORK/nowhere"
       The value "$(kind_of $ZSHRC)" should equal "link -> $REPO/.zshrc"
     End
@@ -168,7 +168,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       The value "$(kind_of $ZSHRC.$STAMP)" should equal "link -> $WORK/somedir"
       The value "$(kind_of $ZSHRC)" should equal "link -> $REPO/.zshrc"
       The value "$(print -r -- $WORK/somedir/*(ND))" should equal ''
-      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]        ~/.zshrc: existing link backed up to ~/.zshrc.$STAMP"
+      The line 4 of stdout should equal "10:41:02  WARN     [dotfiles]                   ~/.zshrc: existing link backed up to ~/.zshrc.$STAMP"
     End
 
     It 'a relative link to the repo file is a different link text: backed up and replaced'
@@ -183,7 +183,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       print -r -- 'older backup' > $ZSHRC.$STAMP
       When call mod_dotfiles_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        ~/.zshrc: ~/.zshrc.$STAMP already exists, nothing moved — $REMEDY"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   ~/.zshrc: ~/.zshrc.$STAMP already exists, nothing moved — $REMEDY"
       The stdout should not include 'WARN'
       The value "$(kind_of $ZSHRC)" should equal 'file: my own rc'
       The value "$(kind_of $ZSHRC.$STAMP)" should equal 'file: older backup'
@@ -199,7 +199,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       The status should equal 1
       The stderr should include "~/.config/uv/uv.toml: ln: permission denied — $REMEDY"
       The stderr should include "~/.zshrc: ln: permission denied — $REMEDY"
-      The line 2 of stdout should equal "10:41:02  WARN     [dotfiles]        ~/.zshrc: existing file backed up to ~/.zshrc.$STAMP"
+      The line 2 of stdout should equal "10:41:02  WARN     [dotfiles]                   ~/.zshrc: existing file backed up to ~/.zshrc.$STAMP"
       The value "$(kind_of $ZSHRC.$STAMP)" should equal 'file: my own rc'
     End
   End
@@ -209,10 +209,10 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       mkdir -p $ZSHRC/inside
       When call mod_dotfiles_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        ~/.zshrc: found a folder, left untouched — $REMEDY"
-      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        ~/.config/uv/uv.toml: linked — verified'
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   ~/.zshrc: found a folder, left untouched — $REMEDY"
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   ~/.config/uv/uv.toml: linked — verified'
       The line 3 of stdout should equal "$SHELL_OK"
-      The line 4 of stdout should equal '10:41:02  ■        [dotfiles]        finish — 1 changed · 1 ok · 1 failed'
+      The line 4 of stdout should equal '10:41:02  ■        [dotfiles]                   finish — 1 changed · 1 ok · 1 failed'
       The value "$(kind_of $ZSHRC/inside)" should equal folder
     End
 
@@ -220,7 +220,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       print -r -- 'not a folder' > $FAKE_HOME/.config
       When call mod_dotfiles_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        ~/.config/uv/uv.toml: ~/.config is not a folder, left untouched — $REMEDY"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   ~/.config/uv/uv.toml: ~/.config is not a folder, left untouched — $REMEDY"
       The value "$(kind_of $FAKE_HOME/.config)" should equal 'file: not a folder'
       The stdout should include 'finish — 1 changed · 1 ok · 1 failed'
       The value "$(kind_of $ZSHRC)" should equal "link -> $REPO/.zshrc"
@@ -240,7 +240,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       ln -s $WORK/real-config $FAKE_HOME/.config
       When call mod_dotfiles_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        ~/.config/uv/uv.toml: linked — verified'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   ~/.config/uv/uv.toml: linked — verified'
       The value "$(kind_of $FAKE_HOME/.config)" should equal "link -> $WORK/real-config"
       The value "$(kind_of $WORK/real-config/uv/uv.toml)" should equal "link -> $REPO/.config/uv/uv.toml"
     End
@@ -249,7 +249,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       ln -s $REPO/.config $FAKE_HOME/.config
       When call mod_dotfiles_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        ~/.config/uv/uv.toml: ~/.config leads into the repository, left untouched — $REMEDY"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   ~/.config/uv/uv.toml: ~/.config leads into the repository, left untouched — $REMEDY"
       The value "$(kind_of $REPO/.config/uv/uv.toml)" should equal 'file: python-downloads = "never"'
       The value "$(print -r -- $REPO/.config/uv/*(ND))" should equal "$REPO/.config/uv/uv.toml"
       The stdout should include 'finish — 1 changed · 1 ok · 1 failed'
@@ -264,8 +264,8 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       before=$(snapshot)
       When call mod_dotfiles_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  DIFF     [dotfiles]        ~/.config/uv/uv.toml: folder in the way — would change'
-      The line 3 of stdout should equal '10:41:02  DIFF     [dotfiles]        ~/.zshrc: file in the way — would change'
+      The line 2 of stdout should equal '10:41:02  DIFF     [dotfiles]                   ~/.config/uv/uv.toml: folder in the way — would change'
+      The line 3 of stdout should equal '10:41:02  DIFF     [dotfiles]                   ~/.zshrc: file in the way — would change'
       The line 4 of stdout should equal "$SHELL_OK"
       The lines of stdout should equal 5
       The stderr should equal ''
@@ -286,7 +286,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       rm -f $SHELLSPEC_TMPBASE/none
       [[ -n $2 ]] && ln -s $2 $ZSHRC
       When call mod_dotfiles_run
-      The line 3 of stdout should equal "10:41:02  DIFF     [dotfiles]        ~/.zshrc: $3 — would change"
+      The line 3 of stdout should equal "10:41:02  DIFF     [dotfiles]                   ~/.zshrc: $3 — would change"
       The value "$(kind_of $ZSHRC)" should equal "$(if [[ -n $2 ]]; then print -r -- "link -> $2"; else print missing; fi)"
     End
     End
@@ -295,14 +295,14 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       CHECK_MODE=1
       print -r -- 'x' > $FAKE_HOME/.config
       When call mod_dotfiles_run
-      The line 2 of stdout should equal '10:41:02  DIFF     [dotfiles]        ~/.config/uv/uv.toml: ~/.config is not a folder — would change'
+      The line 2 of stdout should equal '10:41:02  DIFF     [dotfiles]                   ~/.config/uv/uv.toml: ~/.config is not a folder — would change'
     End
 
     It 'already linked: OK, as in a normal run'
       CHECK_MODE=1
       ln -s $REPO/.zshrc $ZSHRC
       When call mod_dotfiles_run
-      The line 3 of stdout should equal '10:41:02  OK       [dotfiles]        ~/.zshrc: already linked — skipping'
+      The line 3 of stdout should equal '10:41:02  OK       [dotfiles]                   ~/.zshrc: already linked — skipping'
     End
   End
 
@@ -316,7 +316,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       }
       When call add_file
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        ~/.config/nvim/init.lua: linked — verified'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   ~/.config/nvim/init.lua: linked — verified'
       The stdout should include 'finish — 1 changed · 3 ok · 0 failed'
     End
 
@@ -355,7 +355,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       rm -rf $REPO
       When call mod_dotfiles_run
       The status should equal 1
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        Dotfiles: home/ is missing — restore it (git status shows what changed), then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   Dotfiles: home/ is missing — restore it (git status shows what changed), then re-run'
       The line 2 of stdout should equal "$SHELL_OK"
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
       The value "$(snapshot)" should equal ''
@@ -381,7 +381,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
         shell_shows $1
         When call mod_dotfiles_run
         The status should equal 1
-        The stderr should equal "10:41:02  FAIL     [dotfiles]        login shell: $2, expected /bin/zsh — chsh -s /bin/zsh, then re-run"
+        The stderr should equal "10:41:02  FAIL     [dotfiles]                   login shell: $2, expected /bin/zsh — chsh -s /bin/zsh, then re-run"
         The stdout should include 'finish — 2 changed · 0 ok · 1 failed'
         The value "$(kind_of $ZSHRC)" should equal "link -> $REPO/.zshrc"
       End
@@ -392,7 +392,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       When call mod_dotfiles_run
       The status should equal 1
       The stdout should not include 'login shell'
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        login shell: could not read it (got 'No such key: UserShell') — run dscl . -read /Users/\$USER UserShell, check what it prints, then re-run"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   login shell: could not read it (got 'No such key: UserShell') — run dscl . -read /Users/\$USER UserShell, check what it prints, then re-run"
     End
 
     It 'dscl fails with no output: one FAIL; the line never shows the account name'
@@ -424,7 +424,7 @@ print -r -- \"\$(<\$dir/dscl-state)\"" > $WORK/dscl
       When call mod_dotfiles_run
       The status should equal 1
       The stdout should not include 'login shell'
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        login shell: /bin/bash, expected /bin/zsh — chsh -s /bin/zsh, then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   login shell: /bin/bash, expected /bin/zsh — chsh -s /bin/zsh, then re-run'
     End
   End
 

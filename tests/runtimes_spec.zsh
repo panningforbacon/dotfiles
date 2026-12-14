@@ -164,9 +164,9 @@ STUB
     It 'one OK line; mise install never runs (FR-14.1)'
       When call mod_runtimes_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [runtimes]        start'
-      The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed — skipping'
-      The line 3 of stdout should equal '10:41:02  ■        [runtimes]        finish — 0 changed · 1 ok · 0 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [runtimes]                   start'
+      The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed — skipping'
+      The line 3 of stdout should equal '10:41:02  ■        [runtimes]                   finish — 0 changed · 1 ok · 0 failed'
       The lines of stdout should equal 3
       The stderr should equal ''
       The value "$(mise_calls)" should equal "$DRY | $ENV_OFF"
@@ -176,14 +176,14 @@ STUB
       CHECK_MODE=1
       When call mod_runtimes_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed — skipping'
+      The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed — skipping'
     End
 
     It "mise's captured report of nothing missing: OK"
       reports installed-captured-2026.12.5 0
       When call mod_runtimes_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed — skipping'
+      The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed — skipping'
     End
   End
 
@@ -191,11 +191,11 @@ STUB
     It "mise's output passes through, then one CHANGED after the read-back (FR-15.4, CR-28, CR-18)"
       When call mod_runtimes_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [runtimes]        start'
+      The line 1 of stdout should equal '10:41:02  ▶        [runtimes]                   start'
       The line 2 of stdout should equal 'mise node@24 ✓ installed'
       The line 3 of stdout should equal 'mise node@22 ✓ installed'
-      The line 4 of stdout should equal '10:41:02  CHANGED  [runtimes]        Runtimes: applied — verified'
-      The line 5 of stdout should equal '10:41:02  ■        [runtimes]        finish — 1 changed · 0 ok · 0 failed'
+      The line 4 of stdout should equal '10:41:02  CHANGED  [runtimes]                   Runtimes: applied — verified'
+      The line 5 of stdout should equal '10:41:02  ■        [runtimes]                   finish — 1 changed · 0 ok · 0 failed'
       The lines of stdout should equal 5
       The stderr should equal ''
     End
@@ -212,7 +212,7 @@ $DRY | $ENV_OFF"
       run_twice() { mod_runtimes_run > /dev/null; mod_runtimes_run }
       When call run_twice
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed — skipping'
+      The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed — skipping'
       The value "$(counts)" should equal 'ok=1 changed=0 would_change=0 failed=0'
     End
 
@@ -226,16 +226,16 @@ $DRY | $ENV_OFF"
       When call add_version
       The status should equal 0
       The line 2 of stdout should equal 'mise python@3.14 ✓ installed'
-      The line 3 of stdout should equal '10:41:02  CHANGED  [runtimes]        Runtimes: applied — verified'
-      The line 6 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed — skipping'
+      The line 3 of stdout should equal '10:41:02  CHANGED  [runtimes]                   Runtimes: applied — verified'
+      The line 6 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed — skipping'
     End
 
     It 'check mode: one DIFF quoting mise; mise install never runs (FR-16.1)'
       CHECK_MODE=1
       When call mod_runtimes_run
       The status should equal 0
-      The line 2 of stdout should equal "10:41:02  DIFF     [runtimes]        Runtimes: $MISSING_BOTH — would change"
-      The line 3 of stdout should equal '10:41:02  ■        [runtimes]        finish — 0 changed · 0 ok · 0 failed'
+      The line 2 of stdout should equal "10:41:02  DIFF     [runtimes]                   Runtimes: $MISSING_BOTH — would change"
+      The line 3 of stdout should equal '10:41:02  ■        [runtimes]                   finish — 0 changed · 0 ok · 0 failed'
       The stderr should equal ''
       The value "$(mise_calls)" should equal "$DRY | $ENV_OFF"
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=1 failed=0'
@@ -246,7 +246,7 @@ $DRY | $ENV_OFF"
       reports missing-captured-2026.12.5 1
       When call mod_runtimes_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  DIFF     [runtimes]        Runtimes: mise node@26.14.0  ⇢ would install; mise python@3.12.16 ⇢ would install; mise node@22.23.5  ⇢ would install; mise node@24.23.0  ⇢ would install; mise python@3.14.10 ⇢ would install — would change'
+      The line 2 of stdout should equal '10:41:02  DIFF     [runtimes]                   Runtimes: mise node@26.14.0  ⇢ would install; mise python@3.12.16 ⇢ would install; mise node@22.23.5  ⇢ would install; mise node@24.23.0  ⇢ would install; mise python@3.14.10 ⇢ would install — would change'
     End
   End
 
@@ -256,7 +256,7 @@ $DRY | $ENV_OFF"
       When call mod_runtimes_run
       The status should equal 1
       The line 1 of stderr should equal 'mise ERROR Failed to install node@24: download failed'
-      The line 2 of stderr should equal "10:41:02  FAIL     [runtimes]        Runtimes: _runtimes_apply exited 1, see its output above — $REMEDY"
+      The line 2 of stderr should equal "10:41:02  FAIL     [runtimes]                   Runtimes: _runtimes_apply exited 1, see its output above — $REMEDY"
       The stdout should include 'finish — 0 changed · 0 ok · 1 failed'
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
@@ -266,7 +266,7 @@ $DRY | $ENV_OFF"
       When call mod_runtimes_run
       The status should equal 1
       The stdout should not include 'CHANGED'
-      The stderr should equal "10:41:02  FAIL     [runtimes]        Runtimes: expected installed, found $MISSING_BOTH — $REMEDY"
+      The stderr should equal "10:41:02  FAIL     [runtimes]                   Runtimes: expected installed, found $MISSING_BOTH — $REMEDY"
     End
 
     It "a broken config, check mode: one DIFF quoting mise's captured error (decision 2)"
@@ -274,7 +274,7 @@ $DRY | $ENV_OFF"
       reports broken-config-captured-2026.12.5 1
       When call mod_runtimes_run
       The status should equal 0
-      The line 2 of stdout should start with '10:41:02  DIFF     [runtimes]        Runtimes: mise WARN  Error loading settings file /tmp/broken.toml'
+      The line 2 of stdout should start with '10:41:02  DIFF     [runtimes]                   Runtimes: mise WARN  Error loading settings file /tmp/broken.toml'
       The line 2 of stdout should end with 'mise ERROR Run with --verbose or MISE_VERBOSE=1 for more information — would change'
     End
 
@@ -289,7 +289,7 @@ $DRY | $ENV_OFF"
         rm $CONFIG
         When call mod_runtimes_run
         The status should equal 1
-        The stderr should equal '10:41:02  FAIL     [runtimes]        Runtimes: home/.config/mise/config.toml is missing — restore it (git status shows what changed), then re-run'
+        The stderr should equal '10:41:02  FAIL     [runtimes]                   Runtimes: home/.config/mise/config.toml is missing — restore it (git status shows what changed), then re-run'
         The stdout should include 'finish — 0 changed · 0 ok · 1 failed'
         The path "$WORK/mise-calls" should not be exist
       End
@@ -306,14 +306,14 @@ $DRY | $ENV_OFF"
       It 'a newer release in range: OK; mise upgrade never runs (FR-12.2)'
         When call mod_runtimes_run
         The status should equal 0
-        The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed — skipping'
+        The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed — skipping'
         The value "$(mise_calls)" should equal "$DRY | $ENV_OFF"
       End
 
       It 'an UPGRADE_MODE other than 1 is not --upgrade'
         UPGRADE_MODE=yes
         When call mod_runtimes_run
-        The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed — skipping'
+        The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed — skipping'
         The value "$(mise_calls)" should equal "$DRY | $ENV_OFF"
       End
     End
@@ -325,7 +325,7 @@ $DRY | $ENV_OFF"
         installed
         When call mod_runtimes_run
         The status should equal 0
-        The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed and up to date — skipping'
+        The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed and up to date — skipping'
         The lines of stdout should equal 3
         The stderr should equal ''
         The value "$(mise_calls)" should equal "$DRY | $ENV_OFF
@@ -337,7 +337,7 @@ $UDRY | $ENV_OFF"
         : > $WORK/out-of-range
         When call mod_runtimes_run
         The status should equal 0
-        The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed and up to date — skipping'
+        The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed and up to date — skipping'
         The stderr should equal ''
       End
 
@@ -345,10 +345,10 @@ $UDRY | $ENV_OFF"
         installed; outdated
         When call mod_runtimes_run
         The status should equal 0
-        The line 1 of stdout should equal '10:41:02  ▶        [runtimes]        start'
+        The line 1 of stdout should equal '10:41:02  ▶        [runtimes]                   start'
         The line 2 of stdout should equal 'mise node@24.23.1 ✓ installed'
-        The line 3 of stdout should equal '10:41:02  CHANGED  [runtimes]        Runtimes: applied — verified'
-        The line 4 of stdout should equal '10:41:02  ■        [runtimes]        finish — 1 changed · 0 ok · 0 failed'
+        The line 3 of stdout should equal '10:41:02  CHANGED  [runtimes]                   Runtimes: applied — verified'
+        The line 4 of stdout should equal '10:41:02  ■        [runtimes]                   finish — 1 changed · 0 ok · 0 failed'
         The lines of stdout should equal 4
         The stderr should equal ''
       End
@@ -372,7 +372,7 @@ $UDRY | $ENV_OFF"
         The line 2 of stdout should equal 'mise node@24 ✓ installed'
         The line 3 of stdout should equal 'mise node@22 ✓ installed'
         The line 4 of stdout should equal 'mise node@24.23.1 ✓ installed'
-        The line 5 of stdout should equal '10:41:02  CHANGED  [runtimes]        Runtimes: applied — verified'
+        The line 5 of stdout should equal '10:41:02  CHANGED  [runtimes]                   Runtimes: applied — verified'
         The value "$(counts)" should equal 'ok=0 changed=1 would_change=0 failed=0'
         The value "$(mise_calls)" should equal "$DRY | $ENV_OFF
 install | $ENV_OFF
@@ -386,7 +386,7 @@ $UDRY | $ENV_OFF"
         run_twice() { mod_runtimes_run > /dev/null; mod_runtimes_run }
         When call run_twice
         The status should equal 0
-        The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed and up to date — skipping'
+        The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed and up to date — skipping'
         The value "$(counts)" should equal 'ok=1 changed=0 would_change=0 failed=0'
       End
 
@@ -395,7 +395,7 @@ $UDRY | $ENV_OFF"
         installed; outdated
         When call mod_runtimes_run
         The status should equal 0
-        The line 2 of stdout should equal '10:41:02  DIFF     [runtimes]        Runtimes: Would install node@24.23.1 — would change'
+        The line 2 of stdout should equal '10:41:02  DIFF     [runtimes]                   Runtimes: Would install node@24.23.1 — would change'
         The lines of stdout should equal 3
         The stderr should equal ''
         The value "$(mise_calls)" should equal "$DRY | $ENV_OFF
@@ -408,7 +408,7 @@ $UDRY | $ENV_OFF"
         outdated
         When call mod_runtimes_run
         The status should equal 0
-        The line 2 of stdout should equal "10:41:02  DIFF     [runtimes]        Runtimes: $MISSING_BOTH — would change"
+        The line 2 of stdout should equal "10:41:02  DIFF     [runtimes]                   Runtimes: $MISSING_BOTH — would change"
         The value "$(mise_calls)" should equal "$DRY | $ENV_OFF"
       End
 
@@ -417,7 +417,7 @@ $UDRY | $ENV_OFF"
         installed
         When call mod_runtimes_run
         The status should equal 0
-        The line 2 of stdout should equal '10:41:02  OK       [runtimes]        Runtimes: already installed and up to date — skipping'
+        The line 2 of stdout should equal '10:41:02  OK       [runtimes]                   Runtimes: already installed and up to date — skipping'
       End
 
       It "mise upgrade fails: its error passes through, then one FAIL pointing at it; the stage returns 1 (FR-15.1)"
@@ -427,7 +427,7 @@ $UDRY | $ENV_OFF"
         The status should equal 1
         The line 2 of stdout should equal 'mise node@24.23.1 ✓ installed'
         The line 1 of stderr should equal 'mise ERROR Failed to install node@24.23.1: download failed'
-        The line 2 of stderr should equal "10:41:02  FAIL     [runtimes]        Runtimes: _runtimes_apply exited 1, see its output above — $REMEDY"
+        The line 2 of stderr should equal "10:41:02  FAIL     [runtimes]                   Runtimes: _runtimes_apply exited 1, see its output above — $REMEDY"
         The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
       End
 
@@ -448,7 +448,7 @@ install | $ENV_OFF"
         When call mod_runtimes_run
         The status should equal 1
         The stdout should not include 'CHANGED'
-        The stderr should equal "10:41:02  FAIL     [runtimes]        Runtimes: expected installed and up to date, found Would install node@24.23.1 — $REMEDY"
+        The stderr should equal "10:41:02  FAIL     [runtimes]                   Runtimes: expected installed and up to date, found Would install node@24.23.1 — $REMEDY"
       End
     End
   End
@@ -458,7 +458,7 @@ install | $ENV_OFF"
       DOTFILES_MISE=$WORK/nowhere/mise
       When call mod_runtimes_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [runtimes]        Runtimes: mise not found (looked for '$WORK/nowhere/mise') — check that the Brewfile lists mise, then re-run"
+      The stderr should equal "10:41:02  FAIL     [runtimes]                   Runtimes: mise not found (looked for '$WORK/nowhere/mise') — check that the Brewfile lists mise, then re-run"
       The stdout should include 'finish — 0 changed · 0 ok · 1 failed'
     End
 
@@ -475,7 +475,7 @@ install | $ENV_OFF"
       DOTFILES_MISE=$WORK/nowhere/mise
       When call mod_runtimes_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  NOTE     [runtimes]        Runtimes: checked once mise is installed'
+      The line 2 of stdout should equal '10:41:02  NOTE     [runtimes]                   Runtimes: checked once mise is installed'
       The lines of stdout should equal 3
       The stderr should equal ''
     End

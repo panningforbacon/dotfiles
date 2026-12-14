@@ -42,7 +42,7 @@ Describe 'lib/converge.zsh'
       CHECK_SAYS=present; CHECK_RC=0
       When call item
       The status should be success
-      The stdout should equal '10:41:02  OK       [dotfiles]        Screenshots folder: already present — skipping'
+      The stdout should equal '10:41:02  OK       [dotfiles]                   Screenshots folder: already present — skipping'
       The stderr should equal ''
       The contents of file "$CALLS" should equal 'check /tmp/shots'
       The value "$(counts)" should equal 'ok=1 changed=0 would_change=0 failed=0'
@@ -52,7 +52,7 @@ Describe 'lib/converge.zsh'
       CHECK_MODE=1
       When call item
       The status should be success
-      The stdout should equal '10:41:02  DIFF     [dotfiles]        Screenshots folder: missing — would change'
+      The stdout should equal '10:41:02  DIFF     [dotfiles]                   Screenshots folder: missing — would change'
       The stderr should equal ''
       The contents of file "$CALLS" should equal 'check /tmp/shots'
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=1 failed=0'
@@ -61,7 +61,7 @@ Describe 'lib/converge.zsh'
     It 'CHANGED: printed only after the read-back confirms (CR-18)'
       When call item
       The status should be success
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        Screenshots folder: created — verified'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   Screenshots folder: created — verified'
       The stderr should equal ''
       The contents of file "$CALLS" should equal "check /tmp/shots
 apply /tmp/shots
@@ -74,7 +74,7 @@ verify /tmp/shots"
       When call item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: mkdir: /tmp/shots: File exists — move the file aside, then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   Screenshots folder: mkdir: /tmp/shots: File exists — move the file aside, then re-run'
       The contents of file "$CALLS" should equal "check /tmp/shots
 apply /tmp/shots"
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
@@ -85,7 +85,7 @@ apply /tmp/shots"
       When call item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: expected present, found file — move the file aside, then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   Screenshots folder: expected present, found file — move the file aside, then re-run'
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
   End
@@ -94,7 +94,7 @@ apply /tmp/shots"
     It 'still reports OK when nothing differs'
       CHECK_MODE=1; CHECK_SAYS=present; CHECK_RC=0
       When call item
-      The stdout should equal '10:41:02  OK       [dotfiles]        Screenshots folder: already present — skipping'
+      The stdout should equal '10:41:02  OK       [dotfiles]                   Screenshots folder: already present — skipping'
       The contents of file "$CALLS" should equal 'check /tmp/shots'
     End
 
@@ -118,7 +118,7 @@ apply /tmp/shots"
       When call item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: line one; line two — move the file aside, then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   Screenshots folder: line one; line two — move the file aside, then re-run'
     End
 
     It 'names the apply function and its exit code when it printed nothing'
@@ -126,13 +126,13 @@ apply /tmp/shots"
       When call item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: stub_apply exited 3 — move the file aside, then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   Screenshots folder: stub_apply exited 3 — move the file aside, then re-run'
     End
 
     It 'passes every extra argument, unsplit, to all three functions'
       multi_arg_item() { converge s d r stub_check stub_apply stub_verify 'a b' c }
       When call multi_arg_item
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: created — verified'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   s: created — verified'
       The contents of file "$CALLS" should equal "check a b|c
 apply a b|c
 verify a b|c"
@@ -161,7 +161,7 @@ verify a b|c"
       The status should be success
       The line 1 of stdout should equal '==> Downloading ripgrep'
       The line 2 of stdout should equal '==> Installing ripgrep'
-      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]        Screenshots folder: applied — verified'
+      The line 3 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   Screenshots folder: applied — verified'
       The lines of stdout should equal 3
       The stderr should equal 'Warning: ripgrep is already installed'
       The contents of file "$CALLS" should equal "check /tmp/shots
@@ -174,7 +174,7 @@ verify /tmp/shots"
       CHECK_SAYS=present; CHECK_RC=0
       When call pt_item
       The status should be success
-      The stdout should equal '10:41:02  OK       [dotfiles]        Screenshots folder: already present — skipping'
+      The stdout should equal '10:41:02  OK       [dotfiles]                   Screenshots folder: already present — skipping'
       The stderr should equal ''
       The contents of file "$CALLS" should equal 'check /tmp/shots'
     End
@@ -183,7 +183,7 @@ verify /tmp/shots"
       CHECK_MODE=1; CHECK_SAYS=$'missing\nparent exists'
       When call pt_item
       The status should be success
-      The stdout should equal '10:41:02  DIFF     [dotfiles]        Screenshots folder: missing; parent exists — would change'
+      The stdout should equal '10:41:02  DIFF     [dotfiles]                   Screenshots folder: missing; parent exists — would change'
       The stderr should equal ''
       The contents of file "$CALLS" should equal 'check /tmp/shots'
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=1 failed=0'
@@ -195,7 +195,7 @@ verify /tmp/shots"
       The status should be failure
       The stdout should equal $'==> Downloading ripgrep\n==> Installing ripgrep'
       The line 1 of stderr should equal 'Warning: ripgrep is already installed'
-      The line 2 of stderr should equal "10:41:02  FAIL     [dotfiles]        $PT_FAIL"
+      The line 2 of stderr should equal "10:41:02  FAIL     [dotfiles]                   $PT_FAIL"
       The contents of file "$CALLS" should equal "check /tmp/shots
 apply /tmp/shots"
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
@@ -210,7 +210,7 @@ apply /tmp/shots"
       When call silent_item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: silent_apply exited 7, see its output above — move the file aside, then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   Screenshots folder: silent_apply exited 7, see its output above — move the file aside, then re-run'
     End
 
     It 'FAIL on verify: expected and found values, joined; never CHANGED (FR-15.1)'
@@ -218,14 +218,14 @@ apply /tmp/shots"
       When call pt_item
       The status should be failure
       The stdout should equal $'==> Downloading ripgrep\n==> Installing ripgrep'
-      The line 2 of stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: expected present, found file; not a folder — move the file aside, then re-run'
+      The line 2 of stderr should equal '10:41:02  FAIL     [dotfiles]                   Screenshots folder: expected present, found file; not a folder — move the file aside, then re-run'
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
 
     It 'passes every extra argument, unsplit, to all three functions'
       pt_multi_arg_item() { converge --passthrough s d r stub_check stub_apply stub_verify 'a b' c }
       When call pt_multi_arg_item
-      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        s: applied — verified'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   s: applied — verified'
       The contents of file "$CALLS" should equal "check a b|c
 apply a b|c
 verify a b|c"
@@ -264,13 +264,13 @@ converge $* probe present 'fix it' ck ap vf; print -r -- rc=\$?"
     It 'at a terminal: apply gets the terminal on all three streams, uncaptured'
       When call pty_converge --passthrough
       The line 1 of stdout should equal 'stdin=yes stdout=yes stderr=yes'
-      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]        probe: applied — verified'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   probe: applied — verified'
       The line 3 of stdout should equal 'rc=0'
     End
 
     It 'at a terminal, without the option: apply output is still captured into the line'
       When call pty_converge
-      The line 1 of stdout should equal '10:41:02  CHANGED  [dotfiles]        probe: stdin=yes stdout=no stderr=no — verified'
+      The line 1 of stdout should equal '10:41:02  CHANGED  [dotfiles]                   probe: stdin=yes stdout=no stderr=no — verified'
       The line 2 of stdout should equal 'rc=0'
     End
   End
@@ -293,7 +293,7 @@ converge $* probe present 'fix it' ck ap vf; print -r -- rc=\$?"
       CHECK_SAYS=present; CHECK_RC=0
       When call fmt_item
       The status should be success
-      The stdout should equal '10:41:02  OK       [dotfiles]        <ok|present|||/tmp/shots>'
+      The stdout should equal '10:41:02  OK       [dotfiles]                   <ok|present|||/tmp/shots>'
       The stderr should equal ''
       The line 2 of contents of file "$CALLS" should equal 'format ok|present|||/tmp/shots'
       The value "$(counts)" should equal 'ok=1 changed=0 would_change=0 failed=0'
@@ -303,7 +303,7 @@ converge $* probe present 'fix it' ck ap vf; print -r -- rc=\$?"
       CHECK_MODE=1
       When call fmt_item
       The status should be success
-      The stdout should equal '10:41:02  DIFF     [dotfiles]        <diff|missing|||/tmp/shots>'
+      The stdout should equal '10:41:02  DIFF     [dotfiles]                   <diff|missing|||/tmp/shots>'
       The contents of file "$CALLS" should equal "check /tmp/shots
 format diff|missing|||/tmp/shots"
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=1 failed=0'
@@ -312,7 +312,7 @@ format diff|missing|||/tmp/shots"
     It 'CHANGED: changed, with all three outputs, after the read-back (CR-18)'
       When call fmt_item
       The status should be success
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        <changed|missing|created|present|/tmp/shots>'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   <changed|missing|created|present|/tmp/shots>'
       The contents of file "$CALLS" should equal "check /tmp/shots
 apply /tmp/shots
 verify /tmp/shots
@@ -325,7 +325,7 @@ format changed|missing|created|present|/tmp/shots"
       When call fmt_item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        <apply-failed|missing|disk full||/tmp/shots>'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   <apply-failed|missing|disk full||/tmp/shots>'
       The contents of file "$CALLS" should equal "check /tmp/shots
 apply /tmp/shots
 format apply-failed|missing|disk full||/tmp/shots"
@@ -336,7 +336,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       stub_apply() { return 3 }
       When call fmt_item
       The status should be failure
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        <apply-failed|missing|stub_apply exited 3||/tmp/shots>'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   <apply-failed|missing|stub_apply exited 3||/tmp/shots>'
     End
 
     It 'FAIL on verify: verify-failed with all three outputs (FR-10.2)'
@@ -344,7 +344,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       When call fmt_item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        <verify-failed|missing|created|file|/tmp/shots>'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   <verify-failed|missing|created|file|/tmp/shots>'
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
 
@@ -352,13 +352,13 @@ format apply-failed|missing|disk full||/tmp/shots"
       lines_format() { print -r -- one; print -r -- two }
       lines_item() { converge --format lines_format s d r stub_check stub_apply stub_verify }
       When call lines_item
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        one; two'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   one; two'
     End
 
     It 'passes every extra argument, unsplit, after the four it adds'
       multi_format_item() { converge --format stub_format s d r stub_check stub_apply stub_verify 'a b' c }
       When call multi_format_item
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        <changed|missing|created|present|a b|c>'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   <changed|missing|created|present|a b|c>'
     End
 
     Describe 'a formatter that fails leaves the standard line, with the same status'
@@ -372,7 +372,7 @@ format apply-failed|missing|disk full||/tmp/shots"
         [[ -n $2 ]] && stub_format() { return 0 }
         When call fmt_item
         The status should be success
-        The stdout should equal "10:41:02  CHANGED  [dotfiles]        $3"
+        The stdout should equal "10:41:02  CHANGED  [dotfiles]                   $3"
         The value "$(counts)" should equal 'ok=0 changed=1 would_change=0 failed=0'
       End
     End
@@ -382,7 +382,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       When call fmt_item
       The status should be failure
       The stdout should equal ''
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        Screenshots folder: expected present, found file — move the file aside, then re-run'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   Screenshots folder: expected present, found file — move the file aside, then re-run'
     End
   End
 
@@ -391,7 +391,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       short_call() { converge s d r stub_check stub_apply }
       When call short_call
       The status should be failure
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        converge: expected at least 6 arguments, got 5 — call converge subject desired remedy check_fn apply_fn verify_fn [args...]'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   converge: expected at least 6 arguments, got 5 — call converge subject desired remedy check_fn apply_fn verify_fn [args...]'
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
 
@@ -400,7 +400,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       typo_call() { converge s d r stub_check stub_aply stub_verify }
       When call typo_call
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: 'stub_aply' is not a function, for 's' — call converge subject desired remedy check_fn apply_fn verify_fn [args...]"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: 'stub_aply' is not a function, for 's' — call converge subject desired remedy check_fn apply_fn verify_fn [args...]"
       The contents of file "$CALLS" should equal ''
     End
 
@@ -412,7 +412,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       When call unknown_option_call
       The status should be failure
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: unknown option '--passthru' — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: unknown option '--passthru' — $USAGE_OPTION"
       The contents of file "$CALLS" should equal ''
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
@@ -422,14 +422,14 @@ format apply-failed|missing|disk full||/tmp/shots"
       When call late_option_call
       The status should be failure
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--passthrough' must come first, for 's' — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: '--passthrough' must come first, for 's' — $USAGE_OPTION"
       The contents of file "$CALLS" should equal ''
     End
 
     It 'passes --passthrough among [args...] to the functions as data'
       data_call() { converge s d r stub_check stub_apply stub_verify --passthrough }
       When call data_call
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: created — verified'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   s: created — verified'
       The line 2 of contents of file "$CALLS" should equal 'apply --passthrough'
     End
 
@@ -438,7 +438,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       When call no_name_call
       The status should be failure
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--format' needs a function name — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: '--format' needs a function name — $USAGE_OPTION"
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
 
@@ -446,7 +446,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       empty_name_call() { converge --format '' s d r stub_check stub_apply stub_verify }
       When call empty_name_call
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--format' needs a function name — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: '--format' needs a function name — $USAGE_OPTION"
     End
 
     It 'turns an undefined formatter into a FAIL before anything runs, even in check mode'
@@ -454,7 +454,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       bad_format_call() { converge --format no_such_fn s d r stub_check stub_apply stub_verify }
       When call bad_format_call
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: 'no_such_fn' is not a function, for 's' — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: 'no_such_fn' is not a function, for 's' — $USAGE_OPTION"
       The contents of file "$CALLS" should equal ''
     End
 
@@ -462,7 +462,7 @@ format apply-failed|missing|disk full||/tmp/shots"
       late_format_call() { converge s --format r stub_check stub_apply stub_verify }
       When call late_format_call
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--format' must come first, for 's' — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: '--format' must come first, for 's' — $USAGE_OPTION"
       The contents of file "$CALLS" should equal ''
     End
 
@@ -470,14 +470,14 @@ format apply-failed|missing|disk full||/tmp/shots"
       both_call() { converge --format --passthrough s d r stub_check stub_apply stub_verify }
       When call both_call
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: '--passthrough' is not a function, for 's' — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: '--passthrough' is not a function, for 's' — $USAGE_OPTION"
       The contents of file "$CALLS" should equal ''
     End
 
     It 'passes --format among [args...] to the functions as data'
       format_data_call() { converge s d r stub_check stub_apply stub_verify --format x }
       When call format_data_call
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: created — verified'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   s: created — verified'
       The line 2 of contents of file "$CALLS" should equal 'apply --format|x'
     End
 
@@ -485,14 +485,14 @@ format apply-failed|missing|disk full||/tmp/shots"
       short_format_call() { converge --format stub_format s d r stub_check stub_apply }
       When call short_format_call
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: expected at least 6 arguments, got 5 — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: expected at least 6 arguments, got 5 — $USAGE_OPTION"
     End
 
     It 'names the option form when a call with --passthrough is short'
       short_option_call() { converge --passthrough s d r stub_check stub_apply }
       When call short_option_call
       The status should be failure
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        converge: expected at least 6 arguments, got 5 — $USAGE_OPTION"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   converge: expected at least 6 arguments, got 5 — $USAGE_OPTION"
     End
   End
 End

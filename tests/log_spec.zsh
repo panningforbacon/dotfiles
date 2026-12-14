@@ -16,12 +16,12 @@ Describe 'lib/log.zsh'
 
   Describe 'log, one line per status'
     Parameters
-      OK      git     'already installed — skipping' '10:41:02  OK       [dotfiles]        git: already installed — skipping'
-      CHANGED neovim  'installed — verified'         '10:41:02  CHANGED  [dotfiles]        neovim: installed — verified'
-      DIFF    folder  'missing — would change'       '10:41:02  DIFF     [dotfiles]        folder: missing — would change'
-      WARN    .zshrc  'existing file backed up'      '10:41:02  WARN     [dotfiles]        .zshrc: existing file backed up'
-      ACTION  GitHub  'sign in, then press Enter.'   '10:41:02  ACTION   [dotfiles]        GitHub: sign in, then press Enter.'
-      NOTE    notes   'see the Brewfile'             '10:41:02  NOTE     [dotfiles]        notes: see the Brewfile'
+      OK      git     'already installed — skipping' '10:41:02  OK       [dotfiles]                   git: already installed — skipping'
+      CHANGED neovim  'installed — verified'         '10:41:02  CHANGED  [dotfiles]                   neovim: installed — verified'
+      DIFF    folder  'missing — would change'       '10:41:02  DIFF     [dotfiles]                   folder: missing — would change'
+      WARN    .zshrc  'existing file backed up'      '10:41:02  WARN     [dotfiles]                   .zshrc: existing file backed up'
+      ACTION  GitHub  'sign in, then press Enter.'   '10:41:02  ACTION   [dotfiles]                   GitHub: sign in, then press Enter.'
+      NOTE    notes   'see the Brewfile'             '10:41:02  NOTE     [dotfiles]                   notes: see the Brewfile'
     End
 
     It "prints $1 to stdout and nothing to stderr"
@@ -36,24 +36,24 @@ Describe 'lib/log.zsh'
     When call log FAIL neovim 'expected installed, found missing — run brew doctor'
     The status should be success
     The stdout should equal ''
-    The stderr should equal '10:41:02  FAIL     [dotfiles]        neovim: expected installed, found missing — run brew doctor'
+    The stderr should equal '10:41:02  FAIL     [dotfiles]                   neovim: expected installed, found missing — run brew doctor'
   End
 
   It 'prints the message alone when the subject is empty (compact settings form)'
     LOG_MODULE=defaults.dock
     When call log OK '' 'Icon size ....  48 → 48   no change'
-    The stdout should equal '10:41:02  OK       [defaults.dock]   Icon size ....  48 → 48   no change'
+    The stdout should equal '10:41:02  OK       [defaults.dock]              Icon size ....  48 → 48   no change'
   End
 
   It 'never truncates a module name longer than its column'
-    LOG_MODULE=defaults.activity-monitor
+    LOG_MODULE=defaults.activity-monitors
     When call log NOTE x y
-    The stdout should equal '10:41:02  NOTE     [defaults.activity-monitor]  x: y'
+    The stdout should equal '10:41:02  NOTE     [defaults.activity-monitors]  x: y'
   End
 
   It 'prints % and backslashes literally'
     When call log NOTE path 'C:\new %s'
-    The stdout should equal '10:41:02  NOTE     [dotfiles]        path: C:\new %s'
+    The stdout should equal '10:41:02  NOTE     [dotfiles]                   path: C:\new %s'
   End
 
   Describe 'misuse'
@@ -61,13 +61,13 @@ Describe 'lib/log.zsh'
       When call log OKK git 'whatever'
       The status should be failure
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: unknown status 'OKK' for 'git' — use one of ACTION, CHANGED, DIFF, FAIL, NOTE, OK, WARN"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   log: unknown status 'OKK' for 'git' — use one of ACTION, CHANGED, DIFF, FAIL, NOTE, OK, WARN"
     End
 
     It 'turns a wrong argument count into a FAIL'
       When call log OK git
       The status should be failure
-      The stderr should equal '10:41:02  FAIL     [dotfiles]        log: expected 3 arguments, got 2 — call log STATUS subject message'
+      The stderr should equal '10:41:02  FAIL     [dotfiles]                   log: expected 3 arguments, got 2 — call log STATUS subject message'
     End
 
     # A rejected log_start leaves LOG_MODULE alone, so its FAIL is counted
@@ -76,7 +76,7 @@ Describe 'lib/log.zsh'
       When call log_start
       The status should be failure
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: log_start got '' — call log_start <module>"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   log: log_start got '' — call log_start <module>"
       The variable LOG_MODULE should equal 'dotfiles'
       The value "${LOG_COUNTS[dotfiles:failed]}" should equal 1
     End
@@ -85,7 +85,7 @@ Describe 'lib/log.zsh'
       When call log_start ''
       The status should be failure
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: log_start got '' — call log_start <module>"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   log: log_start got '' — call log_start <module>"
       The value "${LOG_COUNTS[dotfiles:failed]}" should equal 1
     End
 
@@ -93,7 +93,7 @@ Describe 'lib/log.zsh'
       When call log_start brew 3
       The status should be failure
       The stdout should equal ''
-      The stderr should equal "10:41:02  FAIL     [dotfiles]        log: log_start got 'brew 3' — call log_start <module>"
+      The stderr should equal "10:41:02  FAIL     [dotfiles]                   log: log_start got 'brew 3' — call log_start <module>"
       The variable LOG_MODULE should equal 'dotfiles'
       The value "${LOG_COUNTS[dotfiles:failed]}" should equal 1
     End
@@ -106,7 +106,7 @@ Describe 'lib/log.zsh'
     }
     It 'counts a misuse as failed'
       When call module_with_typo
-      The line 2 of stdout should equal '10:41:02  ■        [dotfiles]        finish — 0 changed · 0 ok · 1 failed'
+      The line 2 of stdout should equal '10:41:02  ■        [dotfiles]                   finish — 0 changed · 0 ok · 1 failed'
     End
   End
 
@@ -114,7 +114,7 @@ Describe 'lib/log.zsh'
     It 'prints the start header with no item count and sets the module (CR-22)'
       When call log_start defaults.dock
       The status should be success
-      The stdout should equal '10:41:02  ▶        [defaults.dock]   start'
+      The stdout should equal '10:41:02  ▶        [defaults.dock]              start'
       The stderr should equal ''
       The variable LOG_MODULE should equal 'defaults.dock'
     End
@@ -125,7 +125,7 @@ Describe 'lib/log.zsh'
         log_start dotfiles; log_finish
       }
       When call restart
-      The line 4 of stdout should equal '10:41:02  ■        [dotfiles]        finish — 0 changed · 0 ok · 0 failed'
+      The line 4 of stdout should equal '10:41:02  ■        [dotfiles]                   finish — 0 changed · 0 ok · 0 failed'
       The value "${LOG_COUNTS[dotfiles:would_change]}" should equal 0
     End
 
@@ -141,8 +141,8 @@ Describe 'lib/log.zsh'
     }
     It 'prints the finish header with this module'"'"'s counts'
       When call module_run
-      The line 1 of stdout should equal '10:41:02  ▶        [dotfiles]        start'
-      The line 7 of stdout should equal '10:41:02  ■        [dotfiles]        finish — 1 changed · 2 ok · 1 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [dotfiles]                   start'
+      The line 7 of stdout should equal '10:41:02  ■        [dotfiles]                   finish — 1 changed · 2 ok · 1 failed'
     End
 
     It 'keeps each module'"'"'s counts, including would-change, for the run summary'
@@ -172,34 +172,34 @@ Describe 'lib/log.zsh'
       End
       It "wraps a $1 line in SGR $2"
         When call log "$1" s m
-        The stdout should equal "${ESC}[$2m10:41:02  ${(r:7:)1}  [dotfiles]        s: m${ESC}[0m"
+        The stdout should equal "${ESC}[$2m10:41:02  ${(r:7:)1}  [dotfiles]                   s: m${ESC}[0m"
       End
 
       It 'colors FAIL red on stderr'
         When call log FAIL s m
-        The stderr should equal "${ESC}[31m10:41:02  FAIL     [dotfiles]        s: m${ESC}[0m"
+        The stderr should equal "${ESC}[31m10:41:02  FAIL     [dotfiles]                   s: m${ESC}[0m"
       End
 
       It 'leaves NOTE uncolored'
         When call log NOTE s m
-        The stdout should equal '10:41:02  NOTE     [dotfiles]        s: m'
+        The stdout should equal '10:41:02  NOTE     [dotfiles]                   s: m'
       End
 
       It 'prints headers bold'
         When call log_start dotfiles
-        The stdout should equal "${ESC}[1m10:41:02  ▶        [dotfiles]        start${ESC}[0m"
+        The stdout should equal "${ESC}[1m10:41:02  ▶        [dotfiles]                   start${ESC}[0m"
       End
 
       It 'turns color off when NO_COLOR is set'
         export NO_COLOR=1
         When call log OK s m
-        The stdout should equal '10:41:02  OK       [dotfiles]        s: m'
+        The stdout should equal '10:41:02  OK       [dotfiles]                   s: m'
       End
     End
 
     It 'is off when the stream is not a terminal'
       When call log CHANGED s m
-      The stdout should equal '10:41:02  CHANGED  [dotfiles]        s: m'
+      The stdout should equal '10:41:02  CHANGED  [dotfiles]                   s: m'
     End
 
     # Code that runs a program with its own colors asks log_color_on, so both
@@ -249,7 +249,7 @@ Describe 'lib/log.zsh'
       It 'does not color when NO_COLOR is set'
         When call pty_line 1
         The stdout should not include "${ESC}["
-        The stdout should include 'OK       [provision]       git: done'
+        The stdout should include 'OK       [provision]                  git: done'
       End
     End
   End

@@ -214,10 +214,10 @@ STUB
     It 'one OK line; the installer is never fetched (FR-14.1)'
       When call mod_brew_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [brew]            start'
-      The line 2 of stdout should equal '10:41:02  OK       [brew]            Homebrew: already installed (Homebrew 7.0.2) — skipping'
-      The line 3 of stdout should equal '10:41:02  OK       [brew]            Brewfile: already satisfied — skipping'
-      The line 4 of stdout should equal '10:41:02  ■        [brew]            finish — 0 changed · 2 ok · 0 failed'
+      The line 1 of stdout should equal '10:41:02  ▶        [brew]                       start'
+      The line 2 of stdout should equal '10:41:02  OK       [brew]                       Homebrew: already installed (Homebrew 7.0.2) — skipping'
+      The line 3 of stdout should equal '10:41:02  OK       [brew]                       Brewfile: already satisfied — skipping'
+      The line 4 of stdout should equal '10:41:02  ■        [brew]                       finish — 0 changed · 2 ok · 0 failed'
       The lines of stdout should equal 4
       The stderr should equal ''
       The path "$WORK/installer-calls" should not be exist
@@ -244,15 +244,15 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       run_twice() { mod_brew_run > /dev/null; mod_brew_run }
       When call run_twice
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [brew]            Homebrew: already installed (Homebrew 7.0.2) — skipping'
-      The line 4 of stdout should equal '10:41:02  ■        [brew]            finish — 0 changed · 2 ok · 0 failed'
+      The line 2 of stdout should equal '10:41:02  OK       [brew]                       Homebrew: already installed (Homebrew 7.0.2) — skipping'
+      The line 4 of stdout should equal '10:41:02  ■        [brew]                       finish — 0 changed · 2 ok · 0 failed'
     End
 
     It 'check mode: the same OK line'
       CHECK_MODE=1
       When call mod_brew_run
       The status should equal 0
-      The line 2 of stdout should include 'OK       [brew]            Homebrew: already installed'
+      The line 2 of stdout should include 'OK       [brew]                       Homebrew: already installed'
       The path "$WORK/installer-calls" should not be exist
     End
 
@@ -261,7 +261,7 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       When call mod_brew_run
       The status should equal 1
       The stdout should include 'finish — 0 changed · 0 ok · 1 failed'
-      The stderr should equal "10:41:02  FAIL     [brew]            Homebrew: $BREW --version did not answer as expected (got 'Error: broken install') — run $BREW doctor, fix what it reports, then re-run"
+      The stderr should equal "10:41:02  FAIL     [brew]                       Homebrew: $BREW --version did not answer as expected (got 'Error: broken install') — run $BREW doctor, fix what it reports, then re-run"
       The path "$WORK/installer-calls" should not be exist
     End
 
@@ -269,7 +269,7 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       : > $WORK/shellenv-fails
       When call mod_brew_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [brew]            Homebrew: $BREW shellenv failed (Error: shellenv failed) — run $BREW doctor, fix what it reports, then re-run"
+      The stderr should equal "10:41:02  FAIL     [brew]                       Homebrew: $BREW shellenv failed (Error: shellenv failed) — run $BREW doctor, fix what it reports, then re-run"
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
     End
 
@@ -280,7 +280,7 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       without_brew() { path=( /usr/bin /bin ); mod_brew_run }
       When call without_brew
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [brew]            Homebrew: expected brew on PATH to be $BREW, found nothing — run $BREW doctor, fix what it reports, then re-run"
+      The stderr should equal "10:41:02  FAIL     [brew]                       Homebrew: expected brew on PATH to be $BREW, found nothing — run $BREW doctor, fix what it reports, then re-run"
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
     End
 
@@ -305,12 +305,12 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
     It 'runs the installer with NONINTERACTIVE=1, its output passing through, then one CHANGED line after the read-back (FR-15.4, CR-18)'
       When call mod_brew_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [brew]            start'
+      The line 1 of stdout should equal '10:41:02  ▶        [brew]                       start'
       The line 2 of stdout should equal '==> Installing Homebrew'
       The line 3 of stdout should equal '==> Installation successful!'
-      The line 4 of stdout should equal '10:41:02  CHANGED  [brew]            Homebrew: applied — verified'
-      The line 5 of stdout should equal '10:41:02  OK       [brew]            Brewfile: already satisfied — skipping'
-      The line 6 of stdout should equal '10:41:02  ■        [brew]            finish — 1 changed · 1 ok · 0 failed'
+      The line 4 of stdout should equal '10:41:02  CHANGED  [brew]                       Homebrew: applied — verified'
+      The line 5 of stdout should equal '10:41:02  OK       [brew]                       Brewfile: already satisfied — skipping'
+      The line 6 of stdout should equal '10:41:02  ■        [brew]                       finish — 1 changed · 1 ok · 0 failed'
       The lines of stdout should equal 6
       The stderr should equal ''
       The contents of file "$WORK/installer-calls" should equal 'NONINTERACTIVE=1'
@@ -338,7 +338,7 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       run_with_empty_path() { ( path=(); mod_brew_run ) }
       When call run_with_empty_path
       The status should equal 0
-      The stdout should include 'CHANGED  [brew]            Homebrew: applied — verified'
+      The stdout should include 'CHANGED  [brew]                       Homebrew: applied — verified'
       The stderr should equal ''
     End
 
@@ -347,9 +347,9 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       When call mod_brew_run
       The status should equal 1
       The line 2 of stdout should equal '==> Installing Homebrew'
-      The line 3 of stdout should equal '10:41:02  ■        [brew]            finish — 0 changed · 0 ok · 1 failed'
+      The line 3 of stdout should equal '10:41:02  ■        [brew]                       finish — 0 changed · 0 ok · 1 failed'
       The line 1 of stderr should equal 'Error: Failed during: git fetch'
-      The line 2 of stderr should equal "10:41:02  FAIL     [brew]            Homebrew: _brew_hb_apply exited 1, see its output above — $REMEDY"
+      The line 2 of stderr should equal "10:41:02  FAIL     [brew]                       Homebrew: _brew_hb_apply exited 1, see its output above — $REMEDY"
       The path "$WORK/brew-calls" should not be exist
     End
 
@@ -358,7 +358,7 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       When call mod_brew_run
       The status should equal 1
       The line 1 of stderr should start with 'curl: (37)'
-      The line 2 of stderr should equal "10:41:02  FAIL     [brew]            Homebrew: _brew_hb_apply exited 37, see its output above — $REMEDY"
+      The line 2 of stderr should equal "10:41:02  FAIL     [brew]                       Homebrew: _brew_hb_apply exited 37, see its output above — $REMEDY"
       The stdout should include 'finish — 0 changed · 0 ok · 1 failed'
       The path "$WORK/installer-calls" should not be exist
     End
@@ -368,7 +368,7 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       When call mod_brew_run
       The status should equal 1
       The stdout should not include 'CHANGED'
-      The stderr should equal "10:41:02  FAIL     [brew]            Homebrew: expected installed, found missing — $REMEDY"
+      The stderr should equal "10:41:02  FAIL     [brew]                       Homebrew: expected installed, found missing — $REMEDY"
       The value "$(counts)" should equal 'ok=0 changed=0 would_change=0 failed=1'
     End
 
@@ -378,8 +378,8 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
       DOTFILES_BREW_INSTALL_URL=file://$WORK/missing.sh
       When call mod_brew_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  DIFF     [brew]            Homebrew: missing — would change'
-      The line 3 of stdout should equal '10:41:02  NOTE     [brew]            Brewfile: checked once Homebrew is installed'
+      The line 2 of stdout should equal '10:41:02  DIFF     [brew]                       Homebrew: missing — would change'
+      The line 3 of stdout should equal '10:41:02  NOTE     [brew]                       Brewfile: checked once Homebrew is installed'
       The lines of stdout should equal 4
       The stderr should equal ''
       The path "$WORK/installer-calls" should not be exist
@@ -466,7 +466,7 @@ bundle check --verbose --file $WORK/checkout/Brewfile"
     It 'satisfied: one OK line; brew bundle install never runs (FR-14.1)'
       When call mod_brew_run
       The status should equal 0
-      The line 3 of stdout should equal '10:41:02  OK       [brew]            Brewfile: already satisfied — skipping'
+      The line 3 of stdout should equal '10:41:02  OK       [brew]                       Brewfile: already satisfied — skipping'
       The stderr should equal ''
       The value "$(bundle_calls)" should equal "$CHECK | $CLEAN_ENV
 $CHECK | $CLEAN_ENV"
@@ -478,8 +478,8 @@ $CHECK | $CLEAN_ENV"
       The status should equal 0
       The line 3 of stdout should equal '==> Fetching downloads for: google-chrome'
       The line 4 of stdout should equal '`brew bundle` complete! 19 Brewfile dependencies now installed.'
-      The line 5 of stdout should equal '10:41:02  CHANGED  [brew]            Brewfile: applied — verified'
-      The line 6 of stdout should equal '10:41:02  ■        [brew]            finish — 1 changed · 1 ok · 0 failed'
+      The line 5 of stdout should equal '10:41:02  CHANGED  [brew]                       Brewfile: applied — verified'
+      The line 6 of stdout should equal '10:41:02  ■        [brew]                       finish — 1 changed · 1 ok · 0 failed'
       The lines of stdout should equal 6
       The stderr should equal ''
     End
@@ -499,8 +499,8 @@ $CHECK | $CLEAN_ENV"
       run_twice() { mod_brew_run > /dev/null; mod_brew_run }
       When call run_twice
       The status should equal 0
-      The line 3 of stdout should equal '10:41:02  OK       [brew]            Brewfile: already satisfied — skipping'
-      The line 4 of stdout should equal '10:41:02  ■        [brew]            finish — 0 changed · 2 ok · 0 failed'
+      The line 3 of stdout should equal '10:41:02  OK       [brew]                       Brewfile: already satisfied — skipping'
+      The line 4 of stdout should equal '10:41:02  ■        [brew]                       finish — 0 changed · 2 ok · 0 failed'
     End
 
     It 'brew bundle fails: its error passes through, then one FAIL naming the app remedy; the stage returns 1 (FR-15.1, D3)'
@@ -509,7 +509,7 @@ $CHECK | $CLEAN_ENV"
       When call mod_brew_run
       The status should equal 1
       The line 1 of stderr should equal "Error: It seems there is already an App at '/Applications/Google Chrome.app'."
-      The line 2 of stderr should equal "10:41:02  FAIL     [brew]            Brewfile: _brew_bf_apply exited 1, see its output above — $BF_REMEDY"
+      The line 2 of stderr should equal "10:41:02  FAIL     [brew]                       Brewfile: _brew_bf_apply exited 1, see its output above — $BF_REMEDY"
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
     End
 
@@ -519,7 +519,7 @@ $CHECK | $CLEAN_ENV"
       When call mod_brew_run
       The status should equal 1
       The stdout should not include 'CHANGED'
-      The stderr should equal "10:41:02  FAIL     [brew]            Brewfile: expected satisfied, found 1 to install or update (google-chrome) — $BF_REMEDY"
+      The stderr should equal "10:41:02  FAIL     [brew]                       Brewfile: expected satisfied, found 1 to install or update (google-chrome) — $BF_REMEDY"
       The value "$(counts)" should equal 'ok=1 changed=0 would_change=0 failed=1'
     End
 
@@ -528,7 +528,7 @@ $CHECK | $CLEAN_ENV"
       When call mod_brew_run
       The status should equal 1
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
-      The stderr should equal "10:41:02  FAIL     [brew]            Brewfile: brew bundle check did not answer as expected (got 'Error: No Brewfile found') — run $BREW bundle check --verbose --file $WORK/checkout/Brewfile, fix what it reports, then re-run"
+      The stderr should equal "10:41:02  FAIL     [brew]                       Brewfile: brew bundle check did not answer as expected (got 'Error: No Brewfile found') — run $BREW bundle check --verbose --file $WORK/checkout/Brewfile, fix what it reports, then re-run"
       The value "$(bundle_calls)" should equal "$CHECK | $CLEAN_ENV"
     End
 
@@ -557,8 +557,8 @@ $CHECK | $CLEAN_ENV"
       bundle_shows unsatisfied-captured-7.0.20 1
       When call mod_brew_run
       The status should equal 0
-      The line 3 of stdout should equal '10:41:02  DIFF     [brew]            Brewfile: 19 to install or update (ghostty, visual-studio-code, docker-desktop, google-chrome, duckduckgo and 14 more) — would change'
-      The line 4 of stdout should equal '10:41:02  ■        [brew]            finish — 0 changed · 1 ok · 0 failed'
+      The line 3 of stdout should equal '10:41:02  DIFF     [brew]                       Brewfile: 19 to install or update (ghostty, visual-studio-code, docker-desktop, google-chrome, duckduckgo and 14 more) — would change'
+      The line 4 of stdout should equal '10:41:02  ■        [brew]                       finish — 0 changed · 1 ok · 0 failed'
       The stderr should equal ''
       The value "$(bundle_calls)" should equal "$CHECK | auto=1 cleanup=unset/unset no_upgrade=unset
 $CHECK | auto=1 cleanup=unset/unset no_upgrade=unset"
@@ -569,7 +569,7 @@ $CHECK | auto=1 cleanup=unset/unset no_upgrade=unset"
       CHECK_MODE=1
       When call mod_brew_run
       The status should equal 0
-      The line 3 of stdout should equal '10:41:02  OK       [brew]            Brewfile: already satisfied — skipping'
+      The line 3 of stdout should equal '10:41:02  OK       [brew]                       Brewfile: already satisfied — skipping'
     End
 
     It 'a Homebrew FAIL ends the stage before the Brewfile is read'

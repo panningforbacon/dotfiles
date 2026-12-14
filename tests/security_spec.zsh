@@ -87,7 +87,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
   }
   BeforeEach 'setup'
 
-  FV_OK='10:41:02  OK       [security]        FileVault: on — disk encrypted'
+  FV_OK='10:41:02  OK       [security]                   FileVault: on — disk encrypted'
 
   Describe '_security_firewall_state (pure)'
     state_of_fixture() { _security_firewall_state "$(<$FIXTURES/getglobalstate-$1.txt)" && print -r -- $REPLY }
@@ -182,10 +182,10 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
     It 'off: turns it on through sudo -n, then one CHANGED line after the read-back (FR-5.2, CR-18)'
       When call mod_security_run
       The status should equal 0
-      The line 1 of stdout should equal '10:41:02  ▶        [security]        start'
-      The line 2 of stdout should equal '10:41:02  CHANGED  [security]        Application firewall: turned on — verified'
+      The line 1 of stdout should equal '10:41:02  ▶        [security]                   start'
+      The line 2 of stdout should equal '10:41:02  CHANGED  [security]                   Application firewall: turned on — verified'
       The line 3 of stdout should equal "$FV_OK"
-      The line 4 of stdout should equal '10:41:02  ■        [security]        finish — 1 changed · 1 ok · 0 failed'
+      The line 4 of stdout should equal '10:41:02  ■        [security]                   finish — 1 changed · 1 ok · 0 failed'
       The lines of stdout should equal 4
       The stderr should equal ''
       The contents of file "$WORK/sudo-stub/calls" should equal "-n $WORK/socketfilterfw --setglobalstate on"
@@ -196,7 +196,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       firewall_shows on
       When call mod_security_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [security]        Application firewall: already on — skipping'
+      The line 2 of stdout should equal '10:41:02  OK       [security]                   Application firewall: already on — skipping'
       The lines of stdout should equal 4
       The path "$WORK/sudo-stub/calls" should not be exist
     End
@@ -205,7 +205,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       firewall_shows block-all
       When call mod_security_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [security]        Application firewall: already on, blocking all incoming — skipping'
+      The line 2 of stdout should equal '10:41:02  OK       [security]                   Application firewall: already on, blocking all incoming — skipping'
       The path "$WORK/sudo-stub/calls" should not be exist
       The value "$(firewall_state)" should equal "$(fixture_text block-all)"
     End
@@ -214,7 +214,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       CHECK_MODE=1
       When call mod_security_run
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  DIFF     [security]        Application firewall: off — would change'
+      The line 2 of stdout should equal '10:41:02  DIFF     [security]                   Application firewall: off — would change'
       The lines of stdout should equal 4
       The stderr should equal ''
       The path "$WORK/sudo-stub/calls" should not be exist
@@ -226,9 +226,9 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       firewall_shows unrecognized
       When call mod_security_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [security]        Application firewall: could not read the state (got 'Firewall is enabled.') — run $WORK/socketfilterfw --getglobalstate and check what it prints"
+      The stderr should equal "10:41:02  FAIL     [security]                   Application firewall: could not read the state (got 'Firewall is enabled.') — run $WORK/socketfilterfw --getglobalstate and check what it prints"
       The line 2 of stdout should equal "$FV_OK"
-      The line 3 of stdout should equal '10:41:02  ■        [security]        finish — 0 changed · 1 ok · 1 failed'
+      The line 3 of stdout should equal '10:41:02  ■        [security]                   finish — 0 changed · 1 ok · 1 failed'
       The lines of stdout should equal 3
       The path "$WORK/sudo-stub/calls" should not be exist
     End
@@ -255,7 +255,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       rm $WORK/sudo-stub/ticket
       When call mod_security_run
       The status should equal 1
-      The stderr should equal "10:41:02  FAIL     [security]        Application firewall: sudo: a password is required — $REMEDY"
+      The stderr should equal "10:41:02  FAIL     [security]                   Application firewall: sudo: a password is required — $REMEDY"
       The contents of file "$WORK/sudo-stub/calls" should equal "-n $WORK/socketfilterfw --setglobalstate on"
       The value "$(firewall_state)" should equal 'Firewall is disabled. (State = 0)'
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
@@ -266,7 +266,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       When call mod_security_run
       The status should equal 1
       The stdout should not include 'CHANGED'
-      The stderr should equal "10:41:02  FAIL     [security]        Application firewall: expected on, found off — $REMEDY"
+      The stderr should equal "10:41:02  FAIL     [security]                   Application firewall: expected on, found off — $REMEDY"
       The stdout should include 'finish — 0 changed · 1 ok · 1 failed'
     End
 
@@ -274,8 +274,8 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       run_twice() { mod_security_run > /dev/null; mod_security_run }
       When call run_twice
       The status should equal 0
-      The line 2 of stdout should equal '10:41:02  OK       [security]        Application firewall: already on — skipping'
-      The line 4 of stdout should equal '10:41:02  ■        [security]        finish — 0 changed · 2 ok · 0 failed'
+      The line 2 of stdout should equal '10:41:02  OK       [security]                   Application firewall: already on — skipping'
+      The line 4 of stdout should equal '10:41:02  ■        [security]                   finish — 0 changed · 2 ok · 0 failed'
       The contents of file "$WORK/sudo-stub/calls" should equal "-n $WORK/socketfilterfw --setglobalstate on"
     End
   End
@@ -290,7 +290,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       When call mod_security_run
       The status should equal 0
       The line 3 of stdout should equal "$FV_OK"
-      The line 4 of stdout should equal '10:41:02  ■        [security]        finish — 0 changed · 2 ok · 0 failed'
+      The line 4 of stdout should equal '10:41:02  ■        [security]                   finish — 0 changed · 2 ok · 0 failed'
       The stderr should equal ''
     End
 
@@ -305,7 +305,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
         filevault_shows $1
         When call mod_security_run
         The status should equal 0
-        The line 3 of stdout should equal "10:41:02  WARN     [security]        FileVault: $2"
+        The line 3 of stdout should equal "10:41:02  WARN     [security]                   FileVault: $2"
         The stderr should equal ''
         The value "$(counts)" should equal 'ok=1 changed=0 would_change=0 failed=0'
       End
@@ -315,7 +315,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       filevault_shows unrecognized
       When call mod_security_run
       The status should equal 0
-      The line 3 of stdout should equal "10:41:02  WARN     [security]        FileVault: state not recognized (got 'FileVault is On, but needs to be restarted to finish.') — check it in $WHERE"
+      The line 3 of stdout should equal "10:41:02  WARN     [security]                   FileVault: state not recognized (got 'FileVault is On, but needs to be restarted to finish.') — check it in $WHERE"
       The stdout should not include 'FileVault: on'
       The stderr should equal ''
     End
@@ -332,7 +332,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       : > $WORK/fv-broken
       When call mod_security_run
       The status should equal 0
-      The line 3 of stdout should equal "10:41:02  WARN     [security]        FileVault: state not recognized (got '') — check it in $WHERE"
+      The line 3 of stdout should equal "10:41:02  WARN     [security]                   FileVault: state not recognized (got '') — check it in $WHERE"
     End
 
     It 'a firewall FAIL does not hide the FileVault line'
@@ -341,7 +341,7 @@ print -r -- \"\$(<\$dir/fv-state)\"" > $WORK/fdesetup
       When call mod_security_run
       The status should equal 1
       The stderr should include 'Application firewall: could not read the state'
-      The line 2 of stdout should equal "10:41:02  WARN     [security]        FileVault: off — turn it on in $WHERE"
+      The line 2 of stdout should equal "10:41:02  WARN     [security]                   FileVault: off — turn it on in $WHERE"
     End
 
     Describe 'check mode prints the same line as a normal run'

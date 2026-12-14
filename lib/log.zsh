@@ -163,7 +163,7 @@ _log_emit() {
   # Build the columns.
   _log_now;              local now=$REPLY
   _log_pad 7  $tag;      local tag_col=$REPLY
-  _log_pad 16 "[$LOG_MODULE]"; local module_col=$REPLY
+  _log_pad 27 "[$LOG_MODULE]"; local module_col=$REPLY
 
   # Color.
   local line="$now  $tag_col  $module_col  $text"
