@@ -111,7 +111,7 @@ $2" > $WORK/stubs/$1
     It 'clones into a missing directory, reports CHANGED, then runs the clone'
       When run loader --upgrade
       The status should equal 0
-      The line 1 of stdout should end with '  CHANGED  [bootstrap]       ~/.dotfiles: cloned — verified'
+      The line 1 of stdout should end with '  CHANGED  [bootstrap]                  ~/.dotfiles: cloned — verified'
       The line 2 of stdout should equal 'provision ran: args=[--upgrade] stdin=[]'
       The stderr should equal ''
       The path "$DOTFILES_DIR/.git" should be directory
@@ -128,7 +128,7 @@ $2" > $WORK/stubs/$1
     It 'shows a directory outside HOME by its full path'
       export DOTFILES_DIR=$WORK/elsewhere
       When run loader
-      The line 1 of stdout should end with "  CHANGED  [bootstrap]       $WORK/elsewhere: cloned — verified"
+      The line 1 of stdout should end with "  CHANGED  [bootstrap]                  $WORK/elsewhere: cloned — verified"
       The line 2 of stdout should include 'provision ran'
     End
 
@@ -148,7 +148,7 @@ $2" > $WORK/stubs/$1
         export DOTFILES_CLT_GIT=$WORK/no-such-git
         When run loader --check
         The status should equal 0
-        The stdout should end with '  DIFF     [bootstrap]       ~/.dotfiles: no checkout — would change'
+        The stdout should end with '  DIFF     [bootstrap]                  ~/.dotfiles: no checkout — would change'
         The lines of stdout should equal 1
         The stderr should equal ''
         The path "$DOTFILES_DIR" should not be exist
@@ -170,7 +170,7 @@ $2" > $WORK/stubs/$1
         The status should equal 1
         The stdout should equal ''
         The lines of stderr should equal 1
-        The stderr should include '  FAIL     [bootstrap]       ~/.dotfiles: git clone failed (fatal: '
+        The stderr should include '  FAIL     [bootstrap]                  ~/.dotfiles: git clone failed (fatal: '
         The stderr should end with ' — check the network connection, then paste the command again'
         The path "$DOTFILES_DIR/bin/provision" should not be exist
       End
@@ -191,7 +191,7 @@ $2" > $WORK/stubs/$1
         When run loader
         The status should equal 1
         The stdout should equal ''
-        The stderr should end with '  FAIL     [bootstrap]       ~/.dotfiles: expected a checkout or an empty directory, found other files — move it aside or set DOTFILES_DIR to another path, then paste the command again'
+        The stderr should end with '  FAIL     [bootstrap]                  ~/.dotfiles: expected a checkout or an empty directory, found other files — move it aside or set DOTFILES_DIR to another path, then paste the command again'
         The contents of file "$DOTFILES_DIR/.zshrc" should equal 'mine'
         The path "$DOTFILES_DIR/.git" should not be exist
       End
@@ -223,7 +223,7 @@ chmod +x $WORK/clt/git"
         When run loader --upgrade
         The status should equal 0
         The lines of stdout should equal 3
-        The line 1 of stdout should end with '  ACTION   [bootstrap]       Command Line Tools: Click Install in the dialog that just opened; this run continues by itself when the install finishes. If you closed the dialog, press Ctrl-C and paste the command again.'
+        The line 1 of stdout should end with '  ACTION   [bootstrap]                  Command Line Tools: Click Install in the dialog that just opened; this run continues by itself when the install finishes. If you closed the dialog, press Ctrl-C and paste the command again.'
         The line 2 of stdout should include 'cloned — verified'
         The line 3 of stdout should equal 'provision ran: args=[--upgrade] stdin=[]'
         The stderr should equal ''
@@ -244,7 +244,7 @@ chmod +x $WORK/clt/git"
         When run loader
         The status should equal 1
         The stdout should equal ''
-        The stderr should end with '  FAIL     [bootstrap]       Command Line Tools: could not start the installer (xcode-select: error: boom) — if an install is already running, wait for it to finish; then paste the command again'
+        The stderr should end with '  FAIL     [bootstrap]                  Command Line Tools: could not start the installer (xcode-select: error: boom) — if an install is already running, wait for it to finish; then paste the command again'
         The path "$WORK/sleep.calls" should not be exist
         The path "$DOTFILES_DIR" should not be exist
       End
