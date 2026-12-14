@@ -253,9 +253,9 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
       The line 2 of stdout should end with 'Screenshots folder: already present — skipping'
     End
 
-    # Known gap, accepted for issue 7: check has no "blocked" outcome, so an
-    # obstruction reads as DIFF although a real run would FAIL. The follow-up
-    # ADR changes this expectation.
+    # Known gap of check mode, recorded in docs/architecture.md §6: check has
+    # no "blocked" outcome, so an obstruction reads as DIFF although a real
+    # run would FAIL.
     It 'a file at the path: reports DIFF and leaves the file untouched'
       CHECK_MODE=1
       print -r -- 'keep me' > $SHOTS
