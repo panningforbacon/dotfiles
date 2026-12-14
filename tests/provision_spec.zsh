@@ -10,9 +10,11 @@ Describe 'bin/provision'
   TREE="$SHELLSPEC_TMPBASE/checkout"
 
   # Each stub freezes the clock, reports the modes it sees, optionally logs
-  # one line, starts the sudo keep-alive and records its PID, waits to be
-  # interrupted or reads an unset parameter, and returns the status the test
-  # set.
+  # one line, appends labels for the logout notices, starts the sudo
+  # keep-alive and records its PID, waits to be interrupted or reads an
+  # unset parameter, and returns the status the test set. An exported
+  # variable cannot hold an array, so STUB_<stage>_LOGOUT holds the labels
+  # one per line.
   write_stub() {
     print -r -- "
 _log_now() { REPLY=10:41:02 }
@@ -21,6 +23,7 @@ mod_$1_run() {
   log_start $1
   log NOTE '' \"check=\$CHECK_MODE upgrade=\$UPGRADE_MODE\"
   [[ -n \${STUB_${1}_LOG:-} ]] && log \$STUB_${1}_LOG item 'stub line'
+  [[ -n \${STUB_${1}_LOGOUT:-} ]] && DEFAULTS_LOGOUT+=( \"\${(@f)STUB_${1}_LOGOUT}\" )
   if [[ -n \${STUB_${1}_KEEPALIVE:-} ]]; then
     sudo_keepalive_start
     print -r -- \$_SUDO_KEEPALIVE_PID > \$STUB_${1}_KEEPALIVE
@@ -54,21 +57,21 @@ mod_$1_run() {
     : > $TREE/sudo-stub/ticket
     unset NO_COLOR CHECK_MODE UPGRADE_MODE
     unset STUB_preflight_LOG STUB_preflight_RC STUB_preflight_CRASH
-    unset STUB_preflight_KEEPALIVE STUB_preflight_HANG
+    unset STUB_preflight_KEEPALIVE STUB_preflight_HANG STUB_preflight_LOGOUT
     unset STUB_inputs_LOG STUB_inputs_RC STUB_inputs_CRASH
-    unset STUB_inputs_KEEPALIVE STUB_inputs_HANG
+    unset STUB_inputs_KEEPALIVE STUB_inputs_HANG STUB_inputs_LOGOUT
     unset STUB_security_LOG STUB_security_RC STUB_security_CRASH
-    unset STUB_security_KEEPALIVE STUB_security_HANG
+    unset STUB_security_KEEPALIVE STUB_security_HANG STUB_security_LOGOUT
     unset STUB_brew_LOG STUB_brew_RC STUB_brew_CRASH
-    unset STUB_brew_KEEPALIVE STUB_brew_HANG
+    unset STUB_brew_KEEPALIVE STUB_brew_HANG STUB_brew_LOGOUT
     unset STUB_runtimes_LOG STUB_runtimes_RC STUB_runtimes_CRASH
-    unset STUB_runtimes_KEEPALIVE STUB_runtimes_HANG
+    unset STUB_runtimes_KEEPALIVE STUB_runtimes_HANG STUB_runtimes_LOGOUT
     unset STUB_dotfiles_LOG STUB_dotfiles_RC STUB_dotfiles_CRASH
-    unset STUB_dotfiles_KEEPALIVE STUB_dotfiles_HANG
+    unset STUB_dotfiles_KEEPALIVE STUB_dotfiles_HANG STUB_dotfiles_LOGOUT
     unset STUB_identity_LOG STUB_identity_RC STUB_identity_CRASH
-    unset STUB_identity_KEEPALIVE STUB_identity_HANG
+    unset STUB_identity_KEEPALIVE STUB_identity_HANG STUB_identity_LOGOUT
     unset STUB_defaults_LOG STUB_defaults_RC STUB_defaults_CRASH
-    unset STUB_defaults_KEEPALIVE STUB_defaults_HANG
+    unset STUB_defaults_KEEPALIVE STUB_defaults_HANG STUB_defaults_LOGOUT
     export DOTFILES_SUDO=$TREE/sudo-stub/sudo DOTFILES_SUDO_REFRESH=1
   }
   BeforeEach 'setup'
@@ -253,6 +256,82 @@ mod_$1_run() {
       The status should equal 0
       The line 26 of stdout should equal '10:41:02  NOTE     [summary]                    Per-package setup notes: see comments in ~/checkout/Brewfile'
       The lines of stdout should equal 26
+    End
+  End
+
+  # The defaults stub records two labels, as the defaults stage would for
+  # two [logout] intents that changed. Each stage prints three lines, so
+  # the totals line is line 25 when no stub logs an item.
+  NOTICE='needs logout — log out and back in to finish applying it'
+
+  Describe 'logout notices in the summary (FR-10.3, FR-15.3, ADR-0014)'
+    It 'one NOTE per label, in order, after the totals and before the Brewfile pointer'
+      export STUB_defaults_LOGOUT=$'three-finger drag\nlist view default' HOME=$TREE/home
+      When run provision
+      The status should equal 0
+      The line 25 of stdout should equal '10:41:02  NOTE     [summary]                    run: 0 changed · 0 ok · 0 failed'
+      The line 26 of stdout should equal "10:41:02  NOTE     [summary]                    three-finger drag: $NOTICE"
+      The line 27 of stdout should equal "10:41:02  NOTE     [summary]                    list view default: $NOTICE"
+      The line 28 of stdout should equal "10:41:02  NOTE     [summary]                    Per-package setup notes: see comments in ${TREE:A}/Brewfile"
+      The lines of stdout should equal 28
+      The stderr should equal ''
+    End
+
+    It 'a NOTE has no counter: the totals are unchanged'
+      export STUB_defaults_LOGOUT='list view default'
+      When run provision
+      The status should equal 0
+      The line 25 of stdout should equal '10:41:02  NOTE     [summary]                    run: 0 changed · 0 ok · 0 failed'
+    End
+
+    It 'a later FAIL in a stage that returns 0: the notice still prints, and the run ends on it (exit 1)'
+      export STUB_defaults_LOGOUT='list view default' STUB_defaults_LOG=FAIL
+      When run provision
+      The status should equal 1
+      The line 25 of stdout should equal '10:41:02  NOTE     [summary]                    run: 0 changed · 0 ok · 1 failed'
+      The line 26 of stdout should equal "10:41:02  NOTE     [summary]                    list view default: $NOTICE"
+      The lines of stdout should equal 26
+      The stdout should not include 'Per-package setup notes'
+      The stderr should equal '10:41:02  FAIL     [defaults]                   item: stub line'
+    End
+
+    Describe 'a stop: the notice comes before the "stopped at" line'
+      Parameters
+        1  FAIL  'run: 0 changed · 0 ok · 1 failed'
+        2  ''    'run: 0 changed · 0 ok · 0 failed'
+      End
+
+      It "the stage returns $1: exit $1"
+        export STUB_defaults_LOGOUT='list view default' STUB_defaults_RC=$1
+        [[ -n $2 ]] && export STUB_defaults_LOG=$2
+        When run provision
+        The status should equal $1
+        The line 25 of stdout should equal "10:41:02  NOTE     [summary]                    $3"
+        The line 26 of stdout should equal "10:41:02  NOTE     [summary]                    list view default: $NOTICE"
+        The line 27 of stdout should equal '10:41:02  NOTE     [summary]                    stopped at defaults — fix what it reported, then re-run'
+        The lines of stdout should equal 27
+        if [[ -n $2 ]]; then
+          The stderr should equal '10:41:02  FAIL     [defaults]                   item: stub line'
+        else
+          The stderr should equal ''
+        fi
+      End
+    End
+
+    It 'a zsh error after the label was recorded: the notice still prints (exit 1)'
+      export STUB_defaults_LOGOUT='list view default' STUB_defaults_CRASH=1
+      When run provision
+      The status should equal 1
+      The stdout should end with "10:41:02  NOTE     [summary]                    list view default: $NOTICE"
+      The stdout should include 'run: 0 changed · 0 ok · 1 failed'
+      The stderr should include 'stopped by the zsh error above'
+    End
+
+    It 'a stage that stops the run before defaults: no notice, and the array was readable'
+      export STUB_preflight_RC=2 STUB_defaults_LOGOUT='list view default'
+      When run provision
+      The status should equal 2
+      The stdout should not include 'needs logout'
     End
   End
 

@@ -30,9 +30,11 @@
 # contract: provision_main returns the script's exit code: 0 no failure,
 #   1 at least one FAIL, 2 a stage returned 2, 64 unknown option. Ctrl-C
 #   exits 130. The summary ends with the Brewfile pointer only when the
-#   exit code is 0, in normal and check mode (sprint 4, D4).
-# globals: defines DOTFILES_DIR, CHECK_MODE, UPGRADE_MODE, PROVISION_STAGES
-#   and _PROVISION_STOPPED_AT. Reads LOG_COUNTS; sets LOG_MODULE.
+#   exit code is 0, in normal and check mode (sprint 4, D4). Its logout
+#   notices print whatever the exit code.
+# globals: defines DOTFILES_DIR, CHECK_MODE, UPGRADE_MODE, PROVISION_STAGES,
+#   _PROVISION_STOPPED_AT and DEFAULTS_LOGOUT. Reads LOG_COUNTS; sets
+#   LOG_MODULE.
 
 # idiom: NO_UNSET makes expanding an unset parameter an error. PIPE_FAIL
 # makes a pipeline fail when any command in it fails, not only the last.
@@ -66,6 +68,12 @@ typeset -ga PROVISION_STAGES=(
 
 # Set by the stage runner for the summary; empty means every stage ran.
 typeset -g _PROVISION_STOPPED_AT=''
+
+# The labels of the settings that changed and need a logout, filled by the
+# defaults stage. Declared here, before any stage, so the summary can read
+# it after an early stop or a zsh error too: under NO_UNSET, expanding an
+# array that was never set is an error.
+typeset -ga DEFAULTS_LOGOUT=()
 
 source $DOTFILES_DIR/lib/log.zsh
 source $DOTFILES_DIR/lib/converge.zsh
@@ -292,6 +300,14 @@ _provision_summary() {
   else
     log NOTE run "$changed changed · $ok ok · $failed failed"
   fi
+  # A written setting stays written, so its notice prints after a later
+  # FAIL or a stop too. Check mode changes nothing, so the list is empty.
+  # idiom: "${array[@]}" expands to every element, each as its own word,
+  # so a label with spaces stays whole.
+  local label
+  for label in "${DEFAULTS_LOGOUT[@]}"; do
+    log NOTE "$label" 'needs logout — log out and back in to finish applying it'
+  done
   # idiom: [[ -n string ]] is true when the string is not empty.
   if [[ -n $_PROVISION_STOPPED_AT ]]; then
     log NOTE '' "stopped at $_PROVISION_STOPPED_AT — fix what it reported, then re-run"
