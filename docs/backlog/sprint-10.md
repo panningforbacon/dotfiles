@@ -37,7 +37,7 @@ All six decided 2026-12-13: D1 A, D2 C, D3 A, D4 A, D5 A, D6 A. D6 was raised by
 
 ## Issues
 
-### Issue 117: Sprint 10 docs, unused `wait_for_user`, and the check-mode gap
+### Issue 125: Sprint 10 docs, unused `wait_for_user`, and the check-mode gap
 - **Labels:** type/chore, epic/engine
 - **Milestone:** Sprint 10 — Release
 
@@ -59,7 +59,7 @@ All six decided 2026-12-13: D1 A, D2 C, D3 A, D4 A, D5 A, D6 A. D6 was raised by
 - [ ] Live on the Mac: the three-run sequence passes unchanged (ADR-0004).
 - [ ] `scripts/check` passes.
 
-### Issue 118: History audit for secrets and personal identifiers
+### Issue 126: History audit for secrets and personal identifiers
 - **Labels:** type/chore, epic/release
 - **Milestone:** Sprint 10 — Release
 
@@ -79,7 +79,7 @@ All six decided 2026-12-13: D1 A, D2 C, D3 A, D4 A, D5 A, D6 A. D6 was raised by
 - [ ] Any secret found was revoked, and the issue says so (D3).
 - [ ] No value of a finding appears in the issue, a commit message or a PR.
 
-### Issue 119: README for v1
+### Issue 127: README for v1
 - **Labels:** type/story, epic/release
 - **Milestone:** Sprint 10 — Release
 
@@ -99,7 +99,7 @@ All six decided 2026-12-13: D1 A, D2 C, D3 A, D4 A, D5 A, D6 A. D6 was raised by
 - [ ] Live on the Mac: every command in the README runs as written, `--check` and `--upgrade` included. The bootstrap command, pasted on the provisioned Mac, runs the existing checkout.
 - [ ] `scripts/check` passes.
 
-### Issue 120: Walk the DoD and get the Mac ready to wipe
+### Issue 128: Walk the DoD and get the Mac ready to wipe
 - **Labels:** type/chore, epic/release
 - **Milestone:** Sprint 10 — Release
 
@@ -126,7 +126,7 @@ All six decided 2026-12-13: D1 A, D2 C, D3 A, D4 A, D5 A, D6 A. D6 was raised by
 - [ ] Every pre-wipe box is ticked.
 - [ ] `scripts/check` passes.
 
-### Issue 121: The release wipe
+### Issue 129: The release wipe
 - **Labels:** type/chore, epic/release
 - **Milestone:** Sprint 10 — Release
 
