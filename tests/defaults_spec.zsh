@@ -137,6 +137,8 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
   setup() {
     unset NO_COLOR CHECK_MODE
     LOG_MODULE=provision; LOG_COUNTS=()
+    # bin/provision declares it empty before any stage runs.
+    DEFAULTS_LOGOUT=()
     rm -rf $FAKE_HOME $WORK
     mkdir -p $FAKE_HOME/Desktop $WORK/checkout/macos
     HOME=$FAKE_HOME
@@ -544,6 +546,67 @@ integer 1"
         # One read before the restart, then one every half second for 1 s.
         The value "$(grep -c -x -- "-x -U $UID Dock" $WORK/pgrep-calls)" should equal 3
       End
+    End
+  End
+
+  # engine.conf has one [logout] intent, finder's "list view default", and
+  # changed intents without the flag in the dock and trackpad areas.
+  Describe 'the labels recorded for the logout notices (FR-10.3, FR-16.1, ADR-0014)'
+    BeforeEach 'use engine.conf'
+
+    # recorded: runs the stage, then prints its status and the array, the
+    # labels joined by |.
+    recorded() {
+      mod_defaults_run > /dev/null 2>&1
+      print -r -- "rc=$? [${(j:|:)DEFAULTS_LOGOUT}]"
+    }
+
+    It 'a [logout] intent that printed CHANGED: its label, without the flag, and no other'
+      When call recorded
+      The output should equal 'rc=0 [list view default]'
+    End
+
+    It 'appends, so labels already recorded stay first'
+      DEFAULTS_LOGOUT=( 'earlier label' )
+      When call recorded
+      The output should equal 'rc=0 [earlier label|list view default]'
+    End
+
+    It 'a second consecutive run: none (M3)'
+      second_run() { mod_defaults_run > /dev/null; DEFAULTS_LOGOUT=(); recorded }
+      When call second_run
+      The output should equal 'rc=0 []'
+    End
+
+    It 'already as declared, so OK: none'
+      holds com.apple.finder FXPreferredViewStyle string Nlsv
+      When call recorded
+      The output should equal 'rc=0 []'
+    End
+
+    It 'check mode, so DIFF: none'
+      CHECK_MODE=1
+      When call recorded
+      The output should equal 'rc=0 []'
+    End
+
+    Describe 'FAIL: none'
+      Parameters
+        write-noop   'a write without effect'
+        write-fails  'a failed write'
+      End
+
+      It "$2"
+        : > $WORK/$1
+        When call recorded
+        The output should equal 'rc=1 []'
+      End
+    End
+
+    It 'a FAIL later in the stage, at a restart: the label stays'
+      : > $WORK/killall-fails-Dock
+      When call recorded
+      The output should equal 'rc=1 [list view default]'
     End
   End
 

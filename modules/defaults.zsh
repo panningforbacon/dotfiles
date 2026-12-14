@@ -39,7 +39,7 @@
 # globals: defines DOTFILES_DEFAULTS, DOTFILES_KILLALL, DOTFILES_PGREP,
 #   DOTFILES_RESTART_WAIT, _DEFAULTS_RESTART_MAP, the three remedies and
 #   _DEFAULTS_TYPE_WORDS. Reads HOME, DOTFILES_DIR, UID and LOG_COUNTS;
-#   sets LOG_MODULE.
+#   sets LOG_MODULE; appends to DEFAULTS_LOGOUT.
 
 # The defaults command. Tests point this at a stand-in.
 # idiom: ${name:-word} expands to word when name is unset or empty.
@@ -190,8 +190,9 @@ _defaults_areas() {
 
 # _defaults_area <area> <row fields...>
 # One block for the area: a start line, one line per intent, a finish line.
-# Sets reply to the domain of every key of each intent that changed.
-# Returns 0, or 1 when any intent failed.
+# Sets reply to the domain of every key of each intent that changed, and
+# appends to DEFAULTS_LOGOUT the label of each changed intent that needs a
+# logout. Returns 0, or 1 when any intent failed.
 _defaults_area() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
   local area=$1
@@ -244,6 +245,10 @@ _defaults_area() {
       for (( i = 3; i <= $#args; i += 4 )); do
         changed+=( $args[i] )
       done
+      # The summary names the setting again at the end of the run.
+      # idiom: inside (( )), args[2] is read as a number, so the flag 1 is
+      # true and 0 is false.
+      (( args[2] )) && DEFAULTS_LOGOUT+=( "$args[1]" )
     fi
   done
 
