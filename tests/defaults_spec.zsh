@@ -1,7 +1,7 @@
 # Fixture tests for modules/defaults.zsh (FR-10.1, FR-10.2, FR-10.3,
 # FR-10.4, FR-14, FR-15.1, FR-16.1, CR-18, ADR-0006, ADR-0013, ADR-0014,
 # ADR-0015; issue 94 decisions 1 to 3; issue 95 decisions 1 to 3; issue 116
-# decisions 1 to 3).
+# decisions 1 to 3; issue 114).
 # The manifest parser reads the small manifests in
 # tests/fixtures/defaults-conf/.
 # The real lib/log.zsh and lib/converge.zsh are loaded and the stage runs
@@ -707,6 +707,70 @@ integer 1"
     End
   End
 
+  # screenshots.conf on a Mac that holds none of its keys. The location
+  # line shows ~ on both sides; the key holds the full path.
+  SHOTS_LABEL='save to ~/Desktop/Screenshots ...'
+  SHOTS_MODULE='[defaults.screenshots]       '
+
+  Describe 'a value under the home folder shows as ~ (ADR-0014 §3, NFR-3; issue 114)'
+    BeforeEach 'use screenshots.conf'
+
+    It 'a first run: ~ on the line, the full path in the key, and no restart'
+      When call mod_defaults_run
+      The status should equal 0
+      The line 3 of stdout should equal "10:41:02  ▶        ${SHOTS_MODULE}start"
+      The line 4 of stdout should equal "10:41:02  CHANGED  ${SHOTS_MODULE}$SHOTS_LABEL  (unset) → ~/Desktop/Screenshots    verified"
+      The line 5 of stdout should equal "10:41:02  CHANGED  ${SHOTS_MODULE}PNG format ......................  (unset) → png                      verified"
+      The line 6 of stdout should equal "10:41:02  CHANGED  ${SHOTS_MODULE}no floating thumbnail ...........  (unset) → false                    verified"
+      The line 7 of stdout should equal "10:41:02  ■        ${SHOTS_MODULE}finish — 3 changed · 0 ok · 0 failed"
+      The line 8 of stdout should equal '10:41:02  ■        [defaults]                   finish — 1 changed · 0 ok · 0 failed'
+      The lines of stdout should equal 8
+      The stdout should not include "$FAKE_HOME"
+      The value "$(state_of com.apple.screencapture location)" should equal "string $FAKE_HOME/Desktop/Screenshots"
+      The path "$WORK/killall-calls" should not be exist
+    End
+
+    It 'a second consecutive run: ~ on both sides of the arrow, OK, nothing written (M3)'
+      run_twice() { mod_defaults_run > /dev/null; : > $WORK/defaults-calls; mod_defaults_run }
+      When call run_twice
+      The status should equal 0
+      The line 4 of stdout should equal "10:41:02  OK       ${SHOTS_MODULE}$SHOTS_LABEL  ~/Desktop/Screenshots → ~/Desktop/Screenshots    no change"
+      The stdout should not include "$FAKE_HOME"
+      The value "$(writes)" should equal ''
+    End
+
+    It 'check mode: the DIFF line shows ~ too (FR-16.1)'
+      CHECK_MODE=1
+      When call mod_defaults_run
+      The line 4 of stdout should equal "10:41:02  DIFF     ${SHOTS_MODULE}$SHOTS_LABEL  (unset) → ~/Desktop/Screenshots    would change"
+      The stdout should not include "$FAKE_HOME"
+    End
+
+    It 'a FAIL shows ~ in the current value and after read-back'
+      holds com.apple.screencapture location string "$FAKE_HOME/Pictures"
+      : > $WORK/write-noop
+      When call mod_defaults_run
+      The status should equal 1
+      The line 1 of stderr should equal "10:41:02  FAIL     ${SHOTS_MODULE}$SHOTS_LABEL  ~/Pictures → ~/Desktop/Screenshots    read-back: ~/Pictures — $READBACK"
+      The stderr should not include "$FAKE_HOME"
+      The stdout should include "${SHOTS_MODULE}finish — 0 changed · 0 ok · 3 failed"
+    End
+
+    It 'a path that only shares the home folder'"'"'s name is shown in full'
+      holds com.apple.screencapture location string "${FAKE_HOME}2/Pictures"
+      CHECK_MODE=1
+      When call mod_defaults_run
+      The line 4 of stdout should include "${FAKE_HOME}2/Pictures → ~/Desktop/Screenshots"
+    End
+
+    It 'a WARN line shows ~ too'
+      holds com.apple.screencapture location data "$FAKE_HOME/Pictures"
+      When call mod_defaults_run
+      The line 4 of stdout should start with "10:41:02  WARN     ${SHOTS_MODULE}$SHOTS_LABEL  ~/Pictures (data) → ~/Desktop/Screenshots"
+      The stdout should not include "$FAKE_HOME"
+    End
+  End
+
   Describe 'reading defaults output (pure; spike S-7 captures from macOS 27)'
     S7="$SHELLSPEC_PROJECT_ROOT/tests/fixtures/defaults"
     # The stdout of a capture; the exit codes are listed in the README.
@@ -810,6 +874,27 @@ integer 1"
     It 'quotes a domain or key only when the shell needs it'
       When call _defaults_type_result string bool com.apple.finder 'Key With Spaces'
       The variable REPLY should equal "kept: stored as string, declared bool — fix the type in macos/defaults.conf, or delete the key with defaults delete com.apple.finder 'Key With Spaces', then re-run"
+    End
+  End
+
+  Describe '_defaults_home_shown (pure; ADR-0014 §3)'
+    Parameters
+      '/Users/bacon'                         '/Users/bacon'  '~'
+      '/Users/bacon/Desktop/Screenshots'     '/Users/bacon'  '~/Desktop/Screenshots'
+      '/Users/bacon/'                        '/Users/bacon'  '~/'
+      '/Users/bacon2/x'                      '/Users/bacon'  '/Users/bacon2/x'
+      '/tmp/Users/bacon/x'                   '/Users/bacon'  '/tmp/Users/bacon/x'
+      '(unset)'                              '/Users/bacon'  '(unset)'
+      '/Users/bacon/a b (data)'              '/Users/bacon'  '~/a b (data)'
+      '/Users/a*b/x'                         '/Users/a*b'    '~/x'
+      '/Users/aXb/x'                         '/Users/a*b'    '/Users/aXb/x'
+      '/Users/bacon/x'                       ''              '/Users/bacon/x'
+      '/Users/bacon/x'                       '/'             '/Users/bacon/x'
+    End
+
+    It "[$1] with home [$2] shows as [$3]"
+      When call _defaults_home_shown "$1" "$2"
+      The variable REPLY should equal "$3"
     End
   End
 

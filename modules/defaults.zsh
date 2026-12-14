@@ -22,16 +22,18 @@
 #   │   └── _defaults_area
 #   │       ├── _defaults_intent_args
 #   │       ├── _defaults_pair
-#   │       │   └── _defaults_key
-#   │       │       ├── _defaults_probe
-#   │       │       ├── _defaults_clash_word
-#   │       │       │   ├── _defaults_read_state
-#   │       │       │   └── _defaults_type_word
-#   │       │       └── _defaults_key_state
-#   │       │           ├── _defaults_read_state
-#   │       │           ├── _defaults_type_word
-#   │       │           ├── _defaults_same
-#   │       │           └── _defaults_shown
+#   │       │   ├── _defaults_key
+#   │       │   │   ├── _defaults_probe
+#   │       │   │   ├── _defaults_clash_word
+#   │       │   │   │   ├── _defaults_read_state
+#   │       │   │   │   └── _defaults_type_word
+#   │       │   │   ├── _defaults_key_state
+#   │       │   │   │   ├── _defaults_read_state
+#   │       │   │   │   ├── _defaults_type_word
+#   │       │   │   │   ├── _defaults_same
+#   │       │   │   │   └── _defaults_shown
+#   │       │   │   └── _defaults_home_shown
+#   │       │   └── _defaults_home_shown
 #   │       ├── _defaults_type_result
 #   │       └── _defaults_format
 #   └── _defaults_restarts
@@ -399,15 +401,18 @@ _defaults_format() {
 # Sets reply to the same pair, the stored type, the declared type, the
 # domain and the key of the first key stored with another type, or to
 # nothing when no key is. Every key is read once.
+# Both values show a leading home folder as ~ (ADR-0014 §3), so the widths
+# measured from this pair are those of the text as shown.
 _defaults_pair() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
-  local first='' differs='' pair
+  local first='' differs='' pair current
   local -a clash
   local -i i rc
   for (( i = 1; i <= $#; i += 4 )); do
     _defaults_key "${@[i]}" "${@[i+1]}" "${@[i+2]}" "${@[i+3]}"
-    rc=$?
-    pair="$REPLY → ${@[i+3]}"
+    rc=$? current=$REPLY
+    _defaults_home_shown "${@[i+3]}" "$HOME"
+    pair="$current → $REPLY"
     (( i == 1 )) && first=$pair
     (( rc )) && [[ -z $differs ]] && differs=$pair
     if (( $#reply && ! $#clash )); then
@@ -420,8 +425,9 @@ _defaults_pair() {
 }
 
 # _defaults_key <domain> <key> <type> <value>
-# Reads one key. Sets REPLY to its value as shown on the line; returns 0
-# when it holds the declared value with the declared type. Sets reply to
+# Reads one key. Sets REPLY to its value as shown on the line, a leading
+# home folder as ~; returns 0 when it holds the declared value with the
+# declared type. The comparison uses the value as read. Sets reply to
 # the stored type when the key exists with another type, or to nothing.
 _defaults_key() {
   emulate -L zsh; setopt NO_UNSET PIPE_FAIL
@@ -434,6 +440,8 @@ _defaults_key() {
   _defaults_clash_word "$3" $read_rc "$read_out" $type_rc "$type_out" && word=$REPLY
   _defaults_key_state "$3" "$4" $read_rc "$read_out" $type_rc "$type_out"
   rc=$?
+  # Display only: the verdict in rc is already decided.
+  _defaults_home_shown "$REPLY" "$HOME"
   # idiom: ${word:+"$word"} is the word when it is set and not empty, and
   # nothing at all otherwise, so reply gets one element or none.
   reply=( ${word:+"$word"} )
@@ -719,6 +727,30 @@ _defaults_shown() {
       (1) REPLY=true ;;
       (0) REPLY=false ;;
     esac
+  fi
+}
+
+# _defaults_home_shown <value> <home>
+# Sets REPLY to the value with a leading home folder shown as ~, only at a
+# whole path component: /Users/bacon2 stays as it is (ADR-0014 §3). Every
+# other value, such as (unset), comes back unchanged.
+# Not ${(D)value}: that flag also quotes the result for the shell, so
+# (unset) would show as \(unset\) and a space as "\ ".
+_defaults_home_shown() {
+  emulate -L zsh; setopt NO_UNSET PIPE_FAIL
+  local value=$1 home=$2
+  REPLY=$value
+  # An empty home or / would make every path match.
+  [[ -z $home || $home == / ]] && return 0
+  # idiom: in a pattern, an unquoted $home matches as text, never as a
+  # pattern, unless GLOB_SUBST is set, which emulate -L zsh leaves off. So a
+  # home that holds * or [ still matches only itself; only the /* written
+  # here is a pattern.
+  if [[ $value == $home ]]; then
+    REPLY='~'
+  elif [[ $value == $home/* ]]; then
+    # idiom: ${value#prefix} removes prefix from the start.
+    REPLY="~/${value#$home/}"
   fi
 }
 

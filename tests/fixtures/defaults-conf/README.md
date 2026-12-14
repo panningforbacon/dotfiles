@@ -14,3 +14,7 @@ with two keys, and every type.
 `restarts.conf` feeds the restart tests (ADR-0013 §6): one intent in
 `com.apple.dock`, one in `com.apple.finder`, and one in
 `com.apple.desktopservices`, which restarts nothing.
+
+`screenshots.conf` feeds the home folder display tests (ADR-0014 §3): the
+three screenshot intents of `macos/defaults.conf`, the location under the
+home folder. `com.apple.screencapture` restarts nothing.
