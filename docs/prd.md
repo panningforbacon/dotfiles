@@ -2,7 +2,7 @@
 
 |  |  |
 | --- | --- |
-| **Status** | v1.10 — **Approved**: change requests CR-33 to CR-35 merged, 2026-12-13; Ready for development |
+| **Status** | v1.11 — **Approved**: change request CR-36 merged, 2026-12-13; Ready for development |
 | **Stakeholder / sole user** | Repo owner |
 | **Product owner** | Claude (mock PO exercise) |
 | **Last updated** | 2026-12-13 |
@@ -380,7 +380,7 @@ HH:MM:SS  STATUS   [module]  subject: message
 
 **Rules**
 
-- **Line counts.** Every managed item emits exactly **one** line: `OK` if already correct, `CHANGED` if applied and the read-back confirms it, `DIFF` in check mode, or `FAIL`. On a converged machine the output is a quiet column of dim `OK`s, so anything in color needs attention.
+- **Line counts.** Every managed item emits exactly **one** line: `OK` if already correct, `CHANGED` if applied and the read-back confirms it, `DIFF` in check mode, or `FAIL`. A macOS setting may emit `WARN` instead (compact form below). On a converged machine the output is a quiet column of dim `OK`s, so anything in color needs attention.
 - **`CHANGED` means verified.** It is printed only after reading the state back confirmed the effect (see M4). A command that succeeded without the effect is a `FAIL`.
 - **Checks that are not managed items.** The phrasing rules in the status vocabulary describe managed items. A check with nothing to apply, such as a preflight check, states the fact it found: `OK` as `<value> — <verdict>`, for example `macOS: 27.0 — verified tier`. `FAIL` keeps its rule.
 - **Color is used only when output is a terminal (TTY) and `NO_COLOR` is unset** (the no-color.org convention). Without color, every line still reads correctly from its STATUS tag.
@@ -396,10 +396,10 @@ HH:MM:SS  STATUS   [defaults.<area>]  <Intent label> ....  <current> → <desire
 
 | Element | Rule |
 | --- | --- |
-| STATUS | `OK` if current equals desired, so nothing is written. `CHANGED` if written and the read-back equals desired. `DIFF` in check mode when current differs from desired. `FAIL` if the read-back differs from desired. |
+| STATUS | `OK` if current equals desired, so nothing is written. `CHANGED` if written and the read-back equals desired. `DIFF` in check mode when current differs from desired. `FAIL` if the read-back differs from desired. `WARN` if a key that exists is stored with another type than its line declares, so no key of that setting is written, in check mode too. |
 | Intent label | The Intent column of §8.4, dot-padded so the arrows align |
 | Values | Shown as read, with type. A missing key shows as `(unset)`. |
-| Result | `no change`, `verified`, `verified · needs logout`, `would change` (check mode), or `read-back: <value>` (on FAIL) |
+| Result | `no change`, `verified`, `verified · needs logout`, `would change` (check mode), `read-back: <value>` (on FAIL), or `kept: stored as <type>, declared <type>` and what to do (on WARN) |
 
 **Illustrative excerpt** (values are examples, not measurements):
 
@@ -454,7 +454,7 @@ The stakeholder may override any of these. Silence means accepted.
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Apple changes or retires defaults keys between releases | A setting converges but has no effect. | Intent-based requirements (FR-10.1). The stakeholder notices a setting without effect in daily use and fixes its line (FR-10.2, NFR-4). A mechanism for per-machine (`-currentHost`) keys is added when a setting first needs one. The supported-version gate (NFR-5). |
+| Apple changes or retires defaults keys between releases | A setting converges but has no effect. | Intent-based requirements (FR-10.1). The stakeholder notices a setting without effect in daily use and fixes its line (FR-10.2, NFR-4). A key whose stored type differs from its line's type prints a `WARN` and is left alone, so neither a mistake in the line nor a type Apple changed overwrites a setting that works. A mechanism for per-machine (`-currentHost`) keys is added when a setting first needs one. The supported-version gate (NFR-5). |
 | VS Code config lives in Settings Sync, not the repo | Not version-controlled or reviewable; invisible to portfolio readers | Accepted by stakeholder (v1.2) |
 | Terminal-only output | A failure's details are lost once the terminal window closes | Accepted; the user can pipe output through `tee` for a given run |
 | uv picks a different interpreter than mise | A project runs on an unexpected Python | FR-7.4 prevents uv from obtaining its own interpreters |
@@ -524,3 +524,4 @@ No open questions remain.
 | 1.8 | 2026-12-09 | Merged change requests CR-29 to CR-31 (`docs/prd-v1.8-change-requests.md`). §8.1 and FR-3.5: the GitHub CLI joins the run, and its login token is the second secret in the Keychain (CR-29). FR-15.4: the passphrase prompts of `ssh-keygen` and `ssh-add`, and the output of `gh auth login` and `gh auth refresh`, pass through (CR-30). §8.3: `.zprofile` loads the Keychain's SSH keys into the agent at login (CR-31). |
 | 1.9 | 2026-12-11 | Merged change request CR-32 (`docs/prd-v1.9-change-requests.md`). §8.4: the three ⚠ Finder rows take the keys their flags named, and the ⚠ definition is removed (spike S-7). |
 | 1.10 | 2026-12-13 | Merged change requests CR-33 to CR-35 (`docs/prd-v1.10-change-requests.md`). FR-10.2 and §8.4: a setting is accepted by its line in the run, and the stakeholder judges its effect in daily use (CR-33, spike S-9 closed unrun). M4 measures convergence of settings, with no per-setting evidence record; §15 DoD and §11 D3 follow (CR-34). §12: the key-change risk names its current mitigation (CR-35). |
+| 1.11 | 2026-12-13 | Merged change request CR-36 (`docs/prd-v1.11-change-requests.md`). §8.5: a macOS setting with a key stored with another type than its line declares prints `WARN` and is not written, in check mode too. §12: the key-change risk names that warning. |

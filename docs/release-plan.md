@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Scope** | PRD v1.10 |
+| **Scope** | PRD v1.11 |
 
 ## How to read this plan
 
@@ -153,3 +153,4 @@ Candidate stories:
 | 1.6 | 2026-12-09 | Scope is PRD v1.8 (CR-29 to CR-31). |
 | 1.7 | 2026-12-11 | Scope is PRD v1.9 (CR-32). The header still read v1.7 after row 1.6 (sprint 8, issue 92). |
 | 1.8 | 2026-12-13 | Scope is PRD v1.10 (CR-33 to CR-35). Sprint 9: the goal and the area stories follow CR-33 and CR-34, with no evidence record; the type warning joins the candidate stories. Spike S-9 was closed unrun (#108), so the plan gains no spike (sprint 9 backlog v0.2; issue 109). |
+| 1.9 | 2026-12-13 | Scope is PRD v1.11 (CR-36; issue 116). |
