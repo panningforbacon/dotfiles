@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Requirements** | `docs/prd.md` v1.9 (change requests CR-1 to CR-32 merged; CR-3 withdrawn) |
+| **Requirements** | `docs/prd.md` v1.10 (change requests CR-1 to CR-35 merged; CR-3 withdrawn) |
 | **Decisions** | Reasoning for every choice below is in `docs/adr/`. Index in §10. |
 
 ## 1. Overview
@@ -32,7 +32,7 @@ dotfiles/
 │   ├── preflight.zsh
 │   ├── inputs.zsh
 │   ├── identity.zsh           # SSH key, GitHub login and registration, git identity (ADR-0012)
-│   ├── defaults.zsh           # macOS settings: compact lines, Dock and Finder restarts (ADR-0006, ADR-0013)
+│   ├── defaults.zsh           # macOS settings: compact lines, process restarts, logout notices (ADR-0006, ADR-0013, ADR-0014)
 │   └── …
 ├── Brewfile                   # package manifest; setup notes and the iCloud reminder as comments (ADR-0005)
 ├── macos/
@@ -64,9 +64,10 @@ dotfiles/
 │   ├── prd-v1.7-change-requests.md
 │   ├── prd-v1.8-change-requests.md
 │   ├── prd-v1.9-change-requests.md
+│   ├── prd-v1.10-change-requests.md
 │   ├── architecture.md
 │   ├── release-plan.md
-│   ├── m4-evidence.md         # M4: one row per §8.4 intent (ADR-0013)
+│   ├── m4-evidence.md         # retired by CR-34 and ADR-0014; nothing fills it, and it goes with the read-back remedy
 │   ├── working-agreements.md
 │   ├── adr/
 │   ├── backlog/
@@ -130,8 +131,8 @@ Arguments after the command are passed through, for example `… bootstrap.zsh)"
 | 5 | Runtimes | `runtimes` | FR-7, FR-12, CR-28, ADR-0011 | No |
 | 6 | Dotfiles | `dotfiles` | FR-8, CR-14 | No |
 | 7 | Identity | `identity` | FR-9, CR-29, CR-30, ADR-0012 | GitHub login, or a scope refresh; SSH passphrase (first run) |
-| 8 | macOS settings | `defaults` | FR-10, CR-12, CR-16, CR-32, ADR-0006, ADR-0013 | No |
-| 9 | Summary | *(provision)* | FR-13, FR-15.3 | No |
+| 8 | macOS settings | `defaults` | FR-10, CR-12, CR-16, CR-32, CR-33, ADR-0006, ADR-0013, ADR-0014 | No |
+| 9 | Summary | *(provision)* | FR-10.3, FR-13, FR-15.3, ADR-0014 | No |
 
 Any stage returning 1 or 2 ends the run. The summary still prints (FR-15.3).
 
@@ -140,13 +141,14 @@ Any stage returning 1 or 2 ends the run. The summary still prints (FR-15.3).
 The summary is logged under the module name `summary`:
 
 ```
-HH:MM:SS  NOTE     [summary]         run: <c> changed · <o> ok · <f> failed
-HH:MM:SS  NOTE     [summary]         check: <w> would change · <o> ok · <f> failed
-HH:MM:SS  NOTE     [summary]         stopped at <stage> — fix what it reported, then re-run
-HH:MM:SS  NOTE     [summary]         Per-package setup notes: see comments in <checkout>/Brewfile
+HH:MM:SS  NOTE     [summary]                    run: <c> changed · <o> ok · <f> failed
+HH:MM:SS  NOTE     [summary]                    check: <w> would change · <o> ok · <f> failed
+HH:MM:SS  NOTE     [summary]                    <label>: needs logout — log out and back in to finish applying it
+HH:MM:SS  NOTE     [summary]                    stopped at <stage> — fix what it reported, then re-run
+HH:MM:SS  NOTE     [summary]                    Per-package setup notes: see comments in <checkout>/Brewfile
 ```
 
-The first line is replaced by the second in `--check` mode (FR-16.1). The third appears only when a stage ended the run. The fourth, the Brewfile pointer, appears only when the run exits 0, in normal and `--check` mode, and is then the last line of the run (FR-13.1, FR-15.3; sprint 4, D4). `<checkout>` is the checkout that ran, with the home folder shown as `~`. The third and fourth never appear together, because a stage that ends the run makes it exit 1 or 2. Every module is loaded before the first stage runs, ...
+The first line is replaced by the second in `--check` mode (FR-16.1). The third, the logout notice, appears once for each `[logout]` intent that printed `CHANGED` in this run, in the order the intents ran, whatever the exit code; check mode and a converged run print none (FR-10.3, ADR-0014). The fourth appears only when a stage ended the run. The fifth, the Brewfile pointer, appears only when the run exits 0, in normal and `--check` mode, and is then the last line of the run (FR-13.1, FR-15.3; sprint 4, D4). `<checkout>` is the checkout that ran, with the home folder shown as `~`. The fourth and fifth never appear together, because a stage that ends the run makes it exit 1 or 2. Every module is loaded before the first stage runs, ...
 
 **Expected manual stops on a fresh run:** Command Line Tools installer (1), admin password (1), per-machine inputs (1), Homebrew's password prompt for a package installer that needs root, today only `microsoft-office` (1), GitHub login (1), SSH passphrase (1; typed three times, twice for the key and once for the Keychain, spike S-8). Six, against a budget of 12 (M2). Each further package whose installer needs root adds one. A GitHub login that lacks the key scopes adds one stop on a later run (ADR-0012).
 
@@ -154,7 +156,7 @@ The first line is replaced by the second in `--check` mode (FR-16.1). The third 
 
 - Each module is `modules/<name>.zsh` and defines one public function, `mod_<name>_run`, which returns 0 (completed), 1 (failed) or 2 (bail-out).
 - Modules **never print directly**; every line goes through `lib/log.zsh`.
-- Modules **never call each other**. They share state only through variables set by earlier stages: `DOTFILES_DIR`, `CHECK_MODE`, `UPGRADE_MODE`, and `INPUTS`, the associative array of per-machine values that `inputs` loads from `.env`. `INPUTS` is never exported, and no later stage reads `.env` itself (ADR-0010). The `brew` stage also sets the environment of every later stage: it evaluates `brew shellenv` for the run's own process, which puts Homebrew on `PATH` and exports the `HOMEBREW_` variables, and it exports `HOMEBREW_NO_COLOR` when color is off (sprint 4, D2; DEC-28).
+- Modules **never call each other**. They share state only through variables set by earlier stages: `DOTFILES_DIR`, `CHECK_MODE`, `UPGRADE_MODE`, and `INPUTS`, the associative array of per-machine values that `inputs` loads from `.env`. `INPUTS` is never exported, and no later stage reads `.env` itself (ADR-0010). `DEFAULTS_LOGOUT` is the array of intent labels the `defaults` stage fills for the summary's logout notices; `bin/provision` declares it empty before the first stage (ADR-0014). The `brew` stage also sets the environment of every later stage: it evaluates `brew shellenv` for the run's own process, which puts Homebrew on `PATH` and exports the `HOMEBREW_` variables, and it exports `HOMEBREW_NO_COLOR` when color is off (sprint 4, D2; DEC-28).
 - Every system change happens inside an **apply** function passed to `converge` (§6). This is what makes `--check` safe by construction.
 - Modules read their data files directly. They do not interpret each other's data.
 
@@ -196,7 +198,7 @@ Rules (FR-14):
 - Check always runs first. Apply runs only when check says the state differs (FR-14.1).
 - A module only ever converges items it declares. Nothing undeclared is removed or reset (FR-14.2).
 - Every apply is safe to repeat, so interrupting and re-running converges (FR-14.3).
-- `CHANGED` is only printed after the read-back confirms the effect. A command that succeeded but had no effect is a `FAIL` (FR-10.2, M4).
+- `CHANGED` is only printed after the read-back confirms the desired state. A command that succeeded but left the state unchanged is a `FAIL` (CR-18). For a macOS setting, the read-back confirms the stored value, not its effect (FR-10.2, ADR-0014).
 - `converge` returns 0 for `OK`, `DIFF` and `CHANGED`, and 1 for `FAIL`. Whether to continue with the next item is the module's decision.
 - Check mode is on when `CHECK_MODE` is set to anything other than empty or `0`, so a mistyped value errs toward changing nothing.
 - A wrong argument count, a name that is not a defined function (the formatter's included), an unknown option, `--format` without a function name, or `--passthrough` or `--format` among the six fixed arguments is itself a `FAIL`, checked before anything runs, including in check mode. `[args...]` are never read as options.
@@ -206,7 +208,7 @@ Five documented exceptions keep the same contract but change the output:
 - **Homebrew** (CR-10, ADR-0005): the whole Brewfile is one item. Check is `brew bundle check`; apply is `brew bundle`, run with `--passthrough` so its output reaches the terminal unmodified; verify is `brew bundle check` again. `brew bundle check` updates Homebrew and its package data first, as `brew bundle` does. A normal run lets it, so the check sees new releases; `--check` sets `HOMEBREW_NO_AUTO_UPDATE=1`, so its `DIFF` can miss a release Homebrew has not fetched yet. Every `brew bundle` command runs with `HOMEBREW_BUNDLE_INSTALL_CLEANUP`, `HOMEBREW_BUNDLE_FORCE_INSTALL_CLEANUP` and `HOMEBREW_BUNDLE_NO_UPGRADE` cleared (FR-14.2, CR-11).
 - **mise** (CR-28, ADR-0011): the whole mise config is one item. Check is `mise install --dry-run-code`, with `mise upgrade --dry-run-code` added under `--upgrade`; apply is `mise install`, then `mise upgrade --no-prune` under `--upgrade`, run with `--passthrough` so mise's output reaches the terminal unmodified; verify is the check again. Every mise call runs from `/`, with `MISE_GLOBAL_CONFIG_FILE` set to the repo's mise config, `MISE_YES=1` and `MISE_UPGRADE_AUTO_PRUNE=false`. A run therefore reads only the repo's config, never waits for an answer from mise, and never removes a runtime version.
 - **Identity** (CR-30, ADR-0012): the GitHub login and the SSH key are items whose apply runs with `--passthrough`, after one `ACTION` line that says what will be asked. The output of `gh auth login` or `gh auth refresh`, and the passphrase prompts of `ssh-keygen` and `ssh-add`, reach the terminal unmodified. Each manual stop is one item. The key registrations, the identity file and every check stay captured.
-- **macOS settings** (§8.5 compact form, ADR-0006, ADR-0013): one dot-padded line per intent, with current and desired values. Each intent runs through `converge --format`: the `defaults` module's formatter writes the compact message, and `converge` logs it and keeps the status (`OK`, `CHANGED`, `DIFF` or `FAIL`), the stream and the counters. The Dock and Finder restarts after the areas are ordinary items under `[defaults]`.
+- **macOS settings** (§8.5 compact form, ADR-0006, ADR-0013): one dot-padded line per intent, with current and desired values. Each intent runs through `converge --format`: the `defaults` module's formatter writes the compact message, and `converge` logs it and keeps the status (`OK`, `CHANGED`, `DIFF` or `FAIL`), the stream and the counters. The process restarts after the areas, one per domain in the module's restart map, are ordinary items under `[defaults]` (ADR-0014).
 - **Manual stops**: `lib/prompt.zsh` offers `ask <subject> <message> <validator>` (print `ACTION`, read one typed line into `$REPLY`, and ask again after a `WARN` when the answer is empty or the validator refuses it; return 2 without reading when stdin is not a terminal; ADR-0010), `wait_for_user <message>` (print `ACTION`, wait for Enter) and `bail <message>` (print `ACTION`, return 2). In `--check` mode, stops are reported as `DIFF` and never wait.
 
 **Preflight refusals** (FR-2.1, FR-2.2) are outside this contract: they are not managed items, because there is nothing to apply, and not manual stops, because the run cannot continue. The `preflight` module calls `log` directly: `OK` or `WARN` when a check passes, `FAIL` plus return 2 when it refuses, in `--check` mode too. A refusal never becomes `ACTION` or `DIFF`.
@@ -234,7 +236,7 @@ log_color_on <fd>                      # 0 when lines on fd are colored; prints 
   | `ACTION` | stdout | bold magenta | — |
   | `NOTE` | stdout | none | — |
 
-- **Line anatomy:** `HH:MM:SS  STATUS   [module]  subject: message`. STATUS is padded to 7 columns and `[module]` to 16, each followed by two spaces; a longer module name is never truncated. The time comes from zsh's `strftime` (the `zsh/datetime` module), so no `date` process is spawned per line.
+- **Line anatomy:** `HH:MM:SS  STATUS   [module]  subject: message`. STATUS is padded to 7 columns and `[module]` to 27, each followed by two spaces; a longer module name is never truncated. 27 fits `[defaults.<area>]` for an area name of up to 16 characters (ADR-0014). The time comes from zsh's `strftime` (the `zsh/datetime` module), so no `date` process is spawned per line.
 - **Current module:** `LOG_MODULE`, default `provision`. `log_start` sets it; lines outside any module, such as the run summary, set it directly.
 - **Misuse:** an unknown status or a wrong argument count prints one `FAIL`, counts as failed, and returns 1.
 - **Color** (FR-15.7): enabled per stream only if that stream is a terminal and `NO_COLOR` is unset or empty. Color covers the whole line; headers are bold. When `log_color_on 1` says color is off, the `brew` module also exports `HOMEBREW_NO_COLOR=1` (DEC-28), and the `runtimes` module runs mise with `MISE_COLOR=false` (ADR-0011).
@@ -279,7 +281,8 @@ Preflight asks for the admin password once (`sudo -v`). A background loop refres
 | 0010 | Per-machine inputs: the `.env` format and the prompt | Accepted |
 | 0011 | Runtimes through mise | Accepted |
 | 0012 | Identity stage: SSH key, GitHub login and git identity | Accepted |
-| 0013 | The settings engine, restarts and M4 evidence | Accepted |
+| 0013 | The settings engine, restarts and M4 evidence | Accepted; partly superseded by ADR-0014 |
+| 0014 | Settings display, logout notices, restarts and the end of M4 evidence | Accepted |
 
 ## 11. Charter decision log
 
@@ -488,3 +491,4 @@ Example of a function body:
 | 1.12 | 2026-12-09 | §2: the Ghostty config file is `config.ghostty`, checked against Ghostty 1.4.0 (issue 74). |
 | 1.13 | 2026-12-09 | Requirements now PRD v1.8. §2: v1.8 change-request file and `modules/identity.zsh`. §4: the identity row cites CR-29, CR-30 and ADR-0012; the SSH passphrase stop is typed three times and the count stays six (spike S-8). §6: the identity stage joins the documented exceptions. §7: the identity tools' output joins the third exception. §8: the GitHub CLI's login token. §10: ADR-0012 added (sprint 7, issue 80). |
 | 1.14 | 2026-12-11 | Requirements now PRD v1.9. §2: v1.9 change-request file, `modules/defaults.zsh` and `docs/m4-evidence.md`. §4: the settings row cites CR-32, ADR-0006 and ADR-0013. §6: `converge --format` and its misuse rule; in the settings exception, the module's formatter writes the message and `converge` logs it. §10: ADR-0013 added (sprint 8, issue 92). |
+| 1.15 | 2026-12-13 | Requirements now PRD v1.10. §2: v1.10 change-request file; `defaults.zsh` cites ADR-0014; `m4-evidence.md` marked retired. §4: the settings and summary rows cite ADR-0014; the summary gains the logout notice; its lines use the 27-wide module column. §5: `DEFAULTS_LOGOUT`. §6: `CHANGED` confirms the desired state, and for a setting not its effect; the settings exception names the restart map. §7: the module column is 27 wide. §10: ADR-0014 added; ADR-0013 partly superseded (sprint 9, issue 109). |
