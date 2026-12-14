@@ -1,6 +1,7 @@
 # Fixture tests for modules/defaults.zsh (FR-10.1, FR-10.2, FR-10.3,
-# FR-10.4, FR-14, FR-15.1, FR-16.1, CR-18, ADR-0006, ADR-0013; issue 94
-# decisions 1 to 3; issue 95 decisions 1 to 3).
+# FR-10.4, FR-14, FR-15.1, FR-16.1, CR-18, ADR-0006, ADR-0013, ADR-0014,
+# ADR-0015; issue 94 decisions 1 to 3; issue 95 decisions 1 to 3; issue 116
+# decisions 1 to 3).
 # The manifest parser reads the small manifests in
 # tests/fixtures/defaults-conf/.
 # The real lib/log.zsh and lib/converge.zsh are loaded and the stage runs
@@ -270,7 +271,7 @@ print -r -- "$(<$dir/pids/${@[-1]})"' > $WORK/pgrep
   DOCK_ICON='icon size ..........  (unset) → 48       verified'
   DOCK_RECENTS='hide recent apps ...  (unset) → false    verified'
   DOCK_DELAY='auto-hide delay ....  (unset) → 0        verified'
-  READBACK='the key may have no effect on this macOS version: check docs/m4-evidence.md, then fix the key in macos/defaults.conf'
+  READBACK='macOS kept another value: check the key and type in macos/defaults.conf, then re-run'
 
   Describe 'the settings intents (ADR-0013)'
     BeforeEach 'use engine.conf'
@@ -354,13 +355,6 @@ integer 1"
       The value "$(writes | grep -c com.apple.dock)" should equal 0
     End
 
-    It 'a key stored with another type differs, shows that type, and is rewritten with the declared one'
-      holds com.apple.dock show-recents integer 0
-      When call mod_defaults_run
-      The line 5 of stdout should equal '10:41:02  CHANGED  [defaults.dock]              hide recent apps ...  0 (integer) → false    verified'
-      The value "$(state_of com.apple.dock show-recents)" should equal 'boolean 0'
-    End
-
     It 'an intent with several keys shows the first that differs, and writes every key'
       holds com.apple.AppleMultitouchTrackpad Clicking boolean 1
       When call mod_defaults_run
@@ -425,6 +419,109 @@ integer 1"
 10:41:02  ■        [defaults]                   finish — 0 changed · 0 ok · 1 failed'
       The stderr should equal '10:41:02  FAIL     [defaults]                   macos/defaults.conf: missing — restore it with git checkout -- macos/defaults.conf, then re-run'
       The value "$(kind_of_shots)" should equal missing
+    End
+  End
+
+  # The fix every warning names, after the key's domain and name.
+  type_fix() { print -r -- "fix the type in macos/defaults.conf, or delete the key with defaults delete $1, then re-run" }
+
+  Describe 'a key stored with another type (ADR-0015; issue 116 decisions 1 to 3)'
+    BeforeEach 'use engine.conf'
+
+    It 'one WARN line naming both types and the fix; the intent is not written; the others are'
+      holds com.apple.dock show-recents integer 0
+      When call mod_defaults_run
+      The status should equal 0
+      The line 5 of stdout should equal "10:41:02  WARN     [defaults.dock]              hide recent apps ...  0 (integer) → false    kept: stored as integer, declared bool — $(type_fix 'com.apple.dock show-recents')"
+      The line 7 of stdout should equal '10:41:02  ■        [defaults.dock]              finish — 2 changed · 0 ok · 0 failed'
+      The stderr should equal ''
+      The value "$(state_of com.apple.dock show-recents)" should equal 'integer 0'
+      The value "$(writes | grep -c show-recents)" should equal 0
+      The value "$(writes | grep -c tilesize)" should equal 1
+    End
+
+    It 'the values line up with the area: the other lines are padded to the warned pair'
+      holds com.apple.dock show-recents integer 0
+      When call mod_defaults_run
+      The line 4 of stdout should equal '10:41:02  CHANGED  [defaults.dock]              icon size ..........  (unset) → 48           verified'
+      The line 6 of stdout should equal '10:41:02  CHANGED  [defaults.dock]              auto-hide delay ....  (unset) → 0            verified'
+    End
+
+    It 'check mode: the same WARN line, and it is not counted as would change (FR-16.1)'
+      CHECK_MODE=1
+      holds com.apple.dock show-recents integer 0
+      When call mod_defaults_run
+      The status should equal 0
+      The line 5 of stdout should equal "10:41:02  WARN     [defaults.dock]              hide recent apps ...  0 (integer) → false    kept: stored as integer, declared bool — $(type_fix 'com.apple.dock show-recents')"
+      The value "${LOG_COUNTS[defaults.dock:would_change]}" should equal 2
+      The value "$(writes)" should equal ''
+    End
+
+    It 'a second run warns again and still writes nothing to that key'
+      holds com.apple.dock show-recents integer 0
+      run_twice() { mod_defaults_run > /dev/null; : > $WORK/defaults-calls; mod_defaults_run }
+      When call run_twice
+      The line 5 of stdout should start with '10:41:02  WARN     [defaults.dock]              hide recent apps ...  0 (integer) → false'
+      The value "$(writes)" should equal ''
+    End
+
+    It 'an intent with several keys: the line shows the key of another type, and no key of the intent is written'
+      holds NSGlobalDomain com.apple.mouse.tapBehavior string 1
+      When call mod_defaults_run
+      The status should equal 0
+      The line 12 of stdout should equal "10:41:02  WARN     [defaults.trackpad]          tap to click ...  1 (string) → 1    kept: stored as string, declared int — $(type_fix 'NSGlobalDomain com.apple.mouse.tapBehavior')"
+      The value "$(writes | grep -c -E 'Clicking|tapBehavior')" should equal 0
+      The value "$(state_of com.apple.AppleMultitouchTrackpad Clicking)" should equal unset
+    End
+
+    It 'a type outside the four the manifest knows is another type too'
+      holds com.apple.dock tilesize data 48
+      When call mod_defaults_run
+      The line 4 of stdout should include 'icon size ..........  48 (data) → 48'
+      The line 4 of stdout should include 'kept: stored as data, declared int'
+      The value "$(state_of com.apple.dock tilesize)" should equal 'data 48'
+    End
+
+    It 'a missing key still shows (unset) and is written'
+      When call mod_defaults_run
+      The line 5 of stdout should equal "10:41:02  CHANGED  [defaults.dock]              $DOCK_RECENTS"
+      The value "$(state_of com.apple.dock show-recents)" should equal 'boolean 0'
+    End
+
+    It 'a type that cannot be parsed is unreadable, not another type: the key is written'
+      holds com.apple.dock show-recents 'two words' 0
+      When call mod_defaults_run
+      The line 5 of stdout should equal '10:41:02  CHANGED  [defaults.dock]              hide recent apps ...  (unreadable) → false    verified'
+      The value "$(state_of com.apple.dock show-recents)" should equal 'boolean 0'
+    End
+
+    It 'a key that cannot be read at all is no warning: the write and the read-back decide'
+      : > $WORK/read-broken
+      When call mod_defaults_run
+      The status should equal 1
+      The stdout should not include 'WARN'
+      The lines of stderr should equal 5
+      The line 1 of stderr should end with "read-back: (unreadable) — $READBACK"
+      The value "$(writes | grep -c tilesize)" should equal 1
+    End
+
+    It 'a warned Dock intent restarts nothing'
+      use restarts.conf
+      holds com.apple.dock mru-spaces integer 0
+      holds com.apple.finder ShowPathbar boolean 1
+      holds com.apple.desktopservices DSDontWriteUSBStores boolean 1
+      When call mod_defaults_run
+      The status should equal 0
+      The stdout should include "kept: stored as integer, declared bool — $(type_fix 'com.apple.dock mru-spaces')"
+      The stdout should not include 'restarted'
+      The path "$WORK/killall-calls" should not be exist
+    End
+
+    It 'a warned [logout] intent records no label'
+      holds com.apple.finder FXPreferredViewStyle integer 1
+      warned_labels() { mod_defaults_run > /dev/null 2>&1; print -r -- "[${(j:|:)DEFAULTS_LOGOUT}]" }
+      When call warned_labels
+      The output should equal '[]'
     End
   End
 
@@ -686,6 +783,33 @@ integer 1"
         When call key_state "$1" "$2" "$3" "$4" "$5" "$6"
         The output should equal "$7"
       End
+    End
+  End
+
+  Describe '_defaults_clash_word (pure; ADR-0015)'
+    Parameters
+      bool    0 '1'     0 'Type is integer'          'rc=0 reply=[integer]'
+      int     0 '48'    0 'Type is float'            'rc=0 reply=[float]'
+      string  0 'a'     0 'Type is data'             'rc=0 reply=[data]'
+      bool    0 '1'     0 'Type is boolean'          'rc=1 reply=[]'
+      int     1 ''      1 ''                         'rc=1 reply=[]'
+      int     2 ''      2 ''                         'rc=1 reply=[]'
+      int     0 '48'    1 ''                         'rc=1 reply=[]'
+      int     0 '48'    0 'type is float'            'rc=1 reply=[]'
+      int     0 '48'    0 'Type is'                  'rc=1 reply=[]'
+    End
+
+    It "declared $1, read [$3], typed [$5]: $6"
+      clash() { _defaults_clash_word "$@"; print -r -- "rc=$? reply=[$REPLY]" }
+      When call clash "$1" "$2" "$3" "$4" "$5"
+      The output should equal "$6"
+    End
+  End
+
+  Describe '_defaults_type_result (pure; ADR-0015)'
+    It 'quotes a domain or key only when the shell needs it'
+      When call _defaults_type_result string bool com.apple.finder 'Key With Spaces'
+      The variable REPLY should equal "kept: stored as string, declared bool — fix the type in macos/defaults.conf, or delete the key with defaults delete com.apple.finder 'Key With Spaces', then re-run"
     End
   End
 
