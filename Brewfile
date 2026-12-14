@@ -75,3 +75,5 @@ cask "rectangle"
 # After the run: grant Bartender Accessibility and Screen Recording in System
 # Settings, Privacy & Security, then enter its license.
 cask "bartender"
+
+cask "claude-code"
