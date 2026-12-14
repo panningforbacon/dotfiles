@@ -2,10 +2,10 @@
 
 |  |  |
 | --- | --- |
-| **Status** | v1.9 — **Approved**: change request CR-32 merged, 2026-12-11; Ready for development |
+| **Status** | v1.10 — **Approved**: change requests CR-33 to CR-35 merged, 2026-12-13; Ready for development |
 | **Stakeholder / sole user** | Repo owner |
 | **Product owner** | Claude (mock PO exercise) |
-| **Last updated** | 2026-12-11 |
+| **Last updated** | 2026-12-13 |
 
 ---
 
@@ -26,7 +26,7 @@ The repository is the **source of truth for the machine's minimum configuration*
 | M1 | ~~Fresh-run duration~~ | *Removed in v1.2* | — |
 | M2 | Manual stops, fresh run | ≤ 12 | A manual stop is any point where execution halts to wait for user input. A bail-out that requires a re-run counts as one stop. Manual setup noted in the Brewfile (FR-13) is excluded. |
 | M3 | Convergence (the machine already matches the declared state, so a second run finds nothing to change) | Second consecutive run makes 0 changes other than upstream releases, and has 0 manual stops other than the admin password prompt (FR-2.3). | Run summary output (FR-15.3). |
-| M4 | Settings take effect | 100% of declared settings verified effective on the verified-tier macOS version (NFR-5) | Verification evidence per setting (§8.4), collected on the stakeholder's Mac on its installed version. Settings not verifiable there are listed as unverified in the repo. |
+| M4 | Settings converge | Every §8.4 intent's line reads `CHANGED` with `verified`, or `OK`, on the verified-tier macOS version (NFR-5). | Run output on the stakeholder's Mac (§8.5). |
 
 ## 4. User and context
 
@@ -175,7 +175,7 @@ One owner per layer avoids two copies of each Python version and ambiguity about
 ### FR-10 macOS defaults
 
 - **FR-10.1 (MUST)** Apply every setting in §8.4. The **Intent** column is the requirement. The domain and key are the stakeholder's current implementation and may be replaced by whatever mechanism achieves the intent on each supported macOS.
-- **FR-10.2 (MUST)** A setting is "done" only when its **effect** has been verified on each supported macOS version (M4). A successful write alone does not count.
+- **FR-10.2 (MUST)** A setting is done when its line in the run reports `CHANGED` with `verified`, or `OK`, on the verified-tier macOS version (§8.5, M4). The stakeholder judges its effect in daily use. A setting found to have no effect is fixed in `macos/defaults.conf` or removed (NFR-4).
 - **FR-10.3 (MUST)** After applying settings, restart affected system processes such as the Dock and Finder so changes appear without a logout. If a setting needs a logout or restart to take effect, say so in the run summary.
 - **FR-10.4 (MUST)** Create the screenshot directory (`~/Desktop/Screenshots`) if it is missing.
 
@@ -301,7 +301,7 @@ Every file below ships with its required content only, under a header comment (F
 
 ### 8.4 macOS settings
 
-All values are the stakeholder's. Every row requires effect verification (FR-10.2).
+All values are the stakeholder's. Each row is accepted by its line in the run (FR-10.2).
 
 | Area | Intent | Current domain / key | Value | Flag |
 | --- | --- | --- | --- | --- |
@@ -448,13 +448,13 @@ The stakeholder may override any of these. Silence means accepted.
 | --- | --- | --- | --- |
 | D1 | ~~Stakeholder config files~~ *Replaced in v1.3 by dev-team templates (FR-8.6)* | — | — |
 | D2 | ~~VS Code extension list~~ *Removed in v1.2 (Settings Sync)* | — | — |
-| D3 | ~~A wipeable test Mac per supported version~~ Resolved v1.4, amended v1.5: the stakeholder's single Mac. Not wipeable during development. No virtual machines. M4 evidence comes from the verified-tier version (NFR-5). | Stakeholder | Verification |
+| D3 | ~~A wipeable test Mac per supported version~~ Resolved v1.4, amended v1.5 and v1.10: the stakeholder's single Mac. Not wipeable during development. No virtual machines. M4 is measured on the verified-tier version (NFR-5). | Stakeholder | Verification |
 
 ## 12. Risks
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Apple changes or retires defaults keys between releases | Settings silently do nothing (M4) | Intent-based requirements (FR-10.1); per-version verification; the supported-version gate (NFR-5) |
+| Apple changes or retires defaults keys between releases | A setting converges but has no effect. | Intent-based requirements (FR-10.1). The stakeholder notices a setting without effect in daily use and fixes its line (FR-10.2, NFR-4). A mechanism for per-machine (`-currentHost`) keys is added when a setting first needs one. The supported-version gate (NFR-5). |
 | VS Code config lives in Settings Sync, not the repo | Not version-controlled or reviewable; invisible to portfolio readers | Accepted by stakeholder (v1.2) |
 | Terminal-only output | A failure's details are lost once the terminal window closes | Accepted; the user can pipe output through `tee` for a given run |
 | uv picks a different interpreter than mise | A project runs on an unexpected Python | FR-7.4 prevents uv from obtaining its own interpreters |
@@ -487,7 +487,7 @@ No open questions remain.
 
 - [ ] All MUST requirements pass their acceptance criteria on the stakeholder's Mac. Fresh-run criteria (FR-1.1, M2) are measured during the release wipe below.
 - [ ] M2 and M3 measured and met; results recorded in the repo.
-- [ ] M4: each §8.4 setting verified effective on the verified-tier version, with evidence recorded. Ineffective settings are fixed or explicitly dropped with stakeholder approval.
+- [ ] M4: every §8.4 intent converges on the verified-tier version (FR-10.2). A setting found without effect in use is fixed or removed.
 - [ ] Every script passes `zsh -n`, and the fixture test suite passes.
 - [ ] Every §8.3 file meets FR-8.6.
 - [ ] README covers:
@@ -523,3 +523,4 @@ No open questions remain.
 | 1.7 | 2026-12-08 | Merged change requests CR-27 and CR-28 (`docs/prd-v1.7-change-requests.md`). FR-13.1, FR-15.3, §8.5: the Brewfile pointer ends a run that exits 0, in normal and check mode (CR-27). FR-15.4: mise's install and upgrade output passes through, and the `runtimes` module reports the mise config as one item (CR-28). |
 | 1.8 | 2026-12-09 | Merged change requests CR-29 to CR-31 (`docs/prd-v1.8-change-requests.md`). §8.1 and FR-3.5: the GitHub CLI joins the run, and its login token is the second secret in the Keychain (CR-29). FR-15.4: the passphrase prompts of `ssh-keygen` and `ssh-add`, and the output of `gh auth login` and `gh auth refresh`, pass through (CR-30). §8.3: `.zprofile` loads the Keychain's SSH keys into the agent at login (CR-31). |
 | 1.9 | 2026-12-11 | Merged change request CR-32 (`docs/prd-v1.9-change-requests.md`). §8.4: the three ⚠ Finder rows take the keys their flags named, and the ⚠ definition is removed (spike S-7). |
+| 1.10 | 2026-12-13 | Merged change requests CR-33 to CR-35 (`docs/prd-v1.10-change-requests.md`). FR-10.2 and §8.4: a setting is accepted by its line in the run, and the stakeholder judges its effect in daily use (CR-33, spike S-9 closed unrun). M4 measures convergence of settings, with no per-setting evidence record; §15 DoD and §11 D3 follow (CR-34). §12: the key-change risk names its current mitigation (CR-35). |

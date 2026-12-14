@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Charter v1.0 — **accepted** by PO, 2026-09-29 |
-| **Scope** | PRD v1.9 |
+| **Scope** | PRD v1.10 |
 
 ## How to read this plan
 
@@ -24,7 +24,7 @@
 | E6 Runtimes | `epic/runtimes` | FR-7, FR-12.2 |
 | E7 Shell and dotfiles | `epic/dotfiles` | FR-8, CR-14 |
 | E8 Git, SSH and GitHub | `epic/identity` | FR-9 |
-| E9 macOS settings | `epic/settings` | FR-10, M4, CR-12, CR-16 |
+| E9 macOS settings | `epic/settings` | FR-10, M4, CR-12, CR-16, CR-33, CR-34 |
 | ~~E10 iCloud~~ | — | *Removed by CR-17* |
 | E11 Run engine and logging | `epic/engine` | FR-14, FR-15, §8.5, CR-5, CR-9, CR-18 |
 | E12 Release and docs | `epic/release` | DoD, M2, M3, NFR-3, NFR-6, CR-4, CR-7 |
@@ -116,11 +116,12 @@ Candidate stories:
 
 ### Sprint 9 — Remaining settings
 
-**Goal:** every remaining §8.4 row is verified effective, or explicitly dropped with PO approval.
+**Goal:** every remaining §8.4 row converges on macOS 27, and the run summary names every setting that needs a logout (FR-10.2, FR-10.3, M4).
 
 Candidate stories:
-- The remaining §8.4 areas, with M4 evidence.
+- The remaining §8.4 areas (FR-10.1, FR-10.2).
 - Logout notices in the summary (FR-10.3).
+- A key stored with another type than declared warns and is left unchanged (§8.5).
 
 ### Sprint 10 — Release
 
@@ -151,3 +152,4 @@ Candidate stories:
 | 1.5 | 2026-12-08 | Scope is PRD v1.7 (CR-27, CR-28). |
 | 1.6 | 2026-12-09 | Scope is PRD v1.8 (CR-29 to CR-31). |
 | 1.7 | 2026-12-11 | Scope is PRD v1.9 (CR-32). The header still read v1.7 after row 1.6 (sprint 8, issue 92). |
+| 1.8 | 2026-12-13 | Scope is PRD v1.10 (CR-33 to CR-35). Sprint 9: the goal and the area stories follow CR-33 and CR-34, with no evidence record; the type warning joins the candidate stories. Spike S-9 was closed unrun (#108), so the plan gains no spike (sprint 9 backlog v0.2; issue 109). |
