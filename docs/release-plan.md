@@ -112,7 +112,7 @@ Candidate stories:
 - Repeat on macOS 27 the fixture captures and live checks from sprints 2 to 7. Fixtures captured on 26 keep their version-named files; 27 captures are added beside them (DEC-37).
 - Spike S-7: on macOS 27, find the working key for each remaining ⚠ Finder row in §8.4. Read-only.
 - Parser and engine per ADR-0006; restart the Dock and Finder (FR-10.1, FR-10.3).
-- Dock, Spaces and Finder entries, with effect verification recorded (FR-10.2, M4).
+- Dock, Spaces and Finder entries (FR-10.2, M4).
 
 ### Sprint 9 — Remaining settings
 
@@ -130,6 +130,8 @@ Candidate stories:
 Candidate stories:
 - README: purpose, design principles, the "update macOS first" instruction, bootstrap command, `--check`, `--upgrade`, expected stops, how to add a package or setting (DoD, CR-13).
 - History audit for secrets and personal identifiers (NFR-3).
+- Leftovers before the release: drop a prompt helper that was never written from the architecture doc, record check mode's missing "blocked" outcome as a known gap, and align ADR-0004 with CR-34 (sprint 10, D1).
+- Walk the DoD on the development Mac and complete the pre-wipe checks, so a gap is found before the wipe (CR-4).
 - **The release wipe** (CR-4): back up, wipe, provision from the pasted command, measure M2, and run twice more for M3.
 
 ## Risk-driven ordering
@@ -154,3 +156,4 @@ Candidate stories:
 | 1.7 | 2026-12-11 | Scope is PRD v1.9 (CR-32). The header still read v1.7 after row 1.6 (sprint 8, issue 92). |
 | 1.8 | 2026-12-13 | Scope is PRD v1.10 (CR-33 to CR-35). Sprint 9: the goal and the area stories follow CR-33 and CR-34, with no evidence record; the type warning joins the candidate stories. Spike S-9 was closed unrun (#108), so the plan gains no spike (sprint 9 backlog v0.2; issue 109). |
 | 1.9 | 2026-12-13 | Scope is PRD v1.11 (CR-36; issue 116). |
+| 1.10 | 2026-12-13 | Sprint 8: the Dock, Spaces and Finder story no longer records effect verification (CR-34). Sprint 10: the leftovers chore (D1) and the DoD walk with the pre-wipe checks join the candidate stories (issues #ISSUE_NO and #DODWALK_NO). |
