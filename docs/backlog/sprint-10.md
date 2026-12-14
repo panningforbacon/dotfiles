@@ -74,10 +74,12 @@ All six decided 2026-12-13: D1 A, D2 C, D3 A, D4 A, D5 A, D6 A. D6 was raised by
 - Record the result as a comment on this issue: the date of the check, the alert count, counts per class.
 
 **Acceptance criteria**
-- [ ] Secret scanning is on, and it shows no open alert (D2).
+- [ ] Secret scanning is on, or it shows no open alert (D2).
 - [ ] Every author and committer line shows the GitHub username or a no-reply address, or each failing line was handled under D3 (D6).
 - [ ] Any secret found was revoked, and the issue says so (D3).
 - [ ] No value of a finding appears in the issue, a commit message or a PR.
+- [ ]Pull request refs are included, or each failing line in them was handled under D3" (decisions 2 and 4).
+- [ ] No term from the search list appears in any file, path, commit message or tag in history" (decision 3).
 
 ### Issue 127: README for v1
 - **Labels:** type/story, epic/release
